@@ -112,5 +112,7 @@ Provide Subresource Integrity hashes in partner docs once assets are published:
 ## Troubleshooting
 
 - **No badge appears**: ensure the widget script is loaded and `window.CarbonRankWidget.init()` runs.
-- **Cross-origin endpoint error**: configure a relative same-origin `apiBaseUrl` and proxy the request from the partner server.
+- **"Unavailable" badge with a console warning about `apiBaseUrl`**: configure a relative same-origin `apiBaseUrl` and proxy the request from the partner server.
+- **"Estimate took too long"**: the score endpoint did not answer within 10 seconds.
+- **Widget looks restyled by the page**: the widget resets element-level page styles, but page rules that target its elements with class or ID selectors (or `!important`) can still apply. Scope those rules away from `.carbonrank-widget` and `.carbonrank-widget__modal`.
 - **No data**: check that location data is present or that lat/lon can be resolved.

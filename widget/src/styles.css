@@ -1,35 +1,138 @@
+/*
+ * The widget lives inside partner pages. Element-level host styles
+ * (button, p, h2, li, a...) are rolled back to browser defaults here, then
+ * the class rules below set what the widget needs. Host rules that target
+ * these elements with class or ID selectors can still win.
+ */
+.carbonrank-widget,
+.carbonrank-widget *,
+.carbonrank-widget__modal,
+.carbonrank-widget__modal * {
+  all: revert;
+  box-sizing: border-box;
+}
+
+.carbonrank-widget,
+.carbonrank-widget__modal {
+  --carbonrank-ink: #0b3f35;
+  --carbonrank-ink-muted: #37534c;
+  --carbonrank-ink-subtle: #52665f;
+  --carbonrank-accent: #0b6b5b;
+  --carbonrank-accent-strong: #08564a;
+  --carbonrank-surface: #f5fbf9;
+  --carbonrank-border: #d3e2de;
+  --carbonrank-neutral-bg: #e6ecea;
+  --carbonrank-neutral-ink: #34463f;
+  --carbonrank-warn-bg: #fbeee4;
+  --carbonrank-warn-ink: #7a3410;
+  --carbonrank-font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  color: var(--carbonrank-ink);
+  font-family: var(--carbonrank-font);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-align: left;
+  text-indent: 0;
+  text-shadow: none;
+  text-transform: none;
+  white-space: normal;
+  word-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Badge card ---------- */
+
 .carbonrank-widget {
   display: inline-flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 240px;
+  margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid #d3e2de;
-  background: #f5fbf9;
-  color: #0b3f35;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  font-size: 13px;
-  line-height: 1.4;
-  max-width: 240px;
+  border: 1px solid var(--carbonrank-border);
+  background: var(--carbonrank-surface);
+  vertical-align: top;
+}
+
+.carbonrank-widget__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .carbonrank-widget__badge {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 26px;
+  margin: 0;
   padding: 4px 10px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: #0b6b5b;
+  background: var(--carbonrank-accent);
   color: #ffffff;
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.carbonrank-widget[data-status="no_data"] .carbonrank-widget__badge,
+.carbonrank-widget[data-status="invalid"] .carbonrank-widget__badge,
+.carbonrank-widget[data-status="loading"] .carbonrank-widget__badge {
+  border-color: var(--carbonrank-border);
+  background: var(--carbonrank-neutral-bg);
+  color: var(--carbonrank-neutral-ink);
+}
+
+.carbonrank-widget[data-status="error"] .carbonrank-widget__badge {
+  border-color: #f0d3c0;
+  background: var(--carbonrank-warn-bg);
+  color: var(--carbonrank-warn-ink);
+}
+
+.carbonrank-widget[data-status="loading"] .carbonrank-widget__badge {
+  animation: carbonrank-widget-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes carbonrank-widget-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carbonrank-widget[data-status="loading"] .carbonrank-widget__badge {
+    animation: none;
+  }
 }
 
 .carbonrank-widget__reason {
+  display: block;
   margin: 0;
-  color: #37534c;
+  color: var(--carbonrank-ink-muted);
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.carbonrank-widget__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .carbonrank-widget__actions {
@@ -38,36 +141,57 @@
   align-items: center;
 }
 
-.carbonrank-widget__footer {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* ---------- Shared controls ---------- */
+
+.carbonrank-widget__how,
+.carbonrank-widget__modal-close {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: none;
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 .carbonrank-widget__how {
-  border: 1px solid #0b6b5b;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid var(--carbonrank-accent);
   border-radius: 999px;
   background: transparent;
-  color: #0b6b5b;
+  color: var(--carbonrank-accent);
   font-size: 11px;
   font-weight: 600;
-  padding: 2px 8px;
-  cursor: pointer;
+  line-height: 1.2;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.carbonrank-widget__how:focus-visible {
-  outline: 2px solid #0b6b5b;
+.carbonrank-widget__how:hover {
+  background: var(--carbonrank-accent);
+  color: #ffffff;
+}
+
+.carbonrank-widget__how:focus-visible,
+.carbonrank-widget__modal-close:focus-visible,
+.carbonrank-widget__attribution-link:focus-visible {
+  outline: 2px solid var(--carbonrank-accent);
   outline-offset: 2px;
 }
 
 .carbonrank-widget__attribution {
-  font-size: 10px;
-  color: #5b6f69;
+  display: block;
+  color: var(--carbonrank-ink-subtle);
+  font-size: 11px;
 }
 
 .carbonrank-widget__attribution-link {
   color: inherit;
   text-decoration: none;
+  border-radius: 2px;
 }
 
 .carbonrank-widget__attribution-link:hover,
@@ -75,12 +199,15 @@
   text-decoration: underline;
 }
 
+/* ---------- "How we calculate" dialog ---------- */
+
 .carbonrank-widget__modal {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 16px;
   z-index: 2147483647;
 }
 
@@ -89,127 +216,120 @@
 }
 
 .carbonrank-widget__modal-backdrop {
+  display: block;
   position: absolute;
   inset: 0;
   background: rgba(10, 20, 18, 0.45);
 }
 
 .carbonrank-widget__modal-dialog {
+  display: block;
   position: relative;
   z-index: 1;
-  width: min(420px, calc(100% - 32px));
+  width: min(420px, 100%);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 16px;
   background: #ffffff;
-  padding: 18px 20px;
+  padding: 18px 20px 20px;
   box-shadow: 0 16px 40px rgba(5, 30, 24, 0.25);
-  color: #0b3f35;
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.carbonrank-widget__modal-dialog:focus {
+  outline: none;
 }
 
 .carbonrank-widget__modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
 .carbonrank-widget__modal-title {
+  display: block;
   margin: 0;
+  color: var(--carbonrank-ink);
   font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .carbonrank-widget__modal-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0;
   border: none;
+  border-radius: 999px;
   background: transparent;
-  font-size: 20px;
+  color: var(--carbonrank-ink);
+  font-size: 22px;
   line-height: 1;
-  cursor: pointer;
-  color: #0b3f35;
+}
+
+.carbonrank-widget__modal-close:hover {
+  background: var(--carbonrank-neutral-bg);
+}
+
+.carbonrank-widget__modal-body {
+  display: block;
 }
 
 .carbonrank-widget__modal-body p {
-  margin: 0 0 10px 0;
+  display: block;
+  margin: 0 0 10px;
+  color: var(--carbonrank-ink-muted);
   font-size: 13px;
-  color: #37534c;
-}
-
-.carbonrank-widget__modal-body p:last-child {
-  margin-bottom: 0;
 }
 
 .carbonrank-widget__modal-section {
-  margin: 4px 0 0 0;
+  display: block;
+  margin: 14px 0 6px;
+  color: var(--carbonrank-ink);
   font-size: 12px;
   font-weight: 600;
-  color: #0b3f35;
+  line-height: 1.4;
 }
 
 .carbonrank-widget__modal-list {
+  display: block;
   margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  padding: 0;
+}
+
+.carbonrank-widget__modal-term {
+  display: block;
+  margin: 10px 0 2px;
+  color: var(--carbonrank-ink);
   font-size: 12px;
-  color: #37534c;
-}
-
-.carbonrank-widget__modal-list-item {
-  list-style: disc;
-}
-
-.carbonrank-widget__modal-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   font-weight: 600;
-  color: #0b3f35;
 }
 
-.carbonrank-widget .carbonrank-tooltip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
+.carbonrank-widget__modal-term:first-child {
+  margin-top: 0;
 }
 
-.carbonrank-widget .carbonrank-tooltip__trigger {
-  border: none;
-  background: #d6ece5;
-  color: #0b3f35;
-  border-radius: 999px;
-  width: 16px;
-  height: 16px;
-  font-size: 10px;
-  line-height: 1;
-  cursor: pointer;
+.carbonrank-widget__modal-definition {
+  display: block;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--carbonrank-border);
+  color: var(--carbonrank-ink-muted);
+  font-size: 12px;
 }
 
-.carbonrank-widget .carbonrank-tooltip__trigger:focus-visible {
-  outline: 2px solid #0b6b5b;
-  outline-offset: 2px;
-}
-
-.carbonrank-widget .carbonrank-tooltip__content {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: #0b3f35;
-  color: #ffffff;
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-size: 11px;
-  line-height: 1.4;
-  width: 200px;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  z-index: 1;
-  text-align: left;
-}
-
-.carbonrank-widget .carbonrank-tooltip:focus-within .carbonrank-tooltip__content,
-.carbonrank-widget .carbonrank-tooltip:hover .carbonrank-tooltip__content {
-  opacity: 1;
-  visibility: visible;
+/* Windows High Contrast and other forced-colour modes. */
+@media (forced-colors: active) {
+  .carbonrank-widget__badge,
+  .carbonrank-widget__how {
+    border-color: CanvasText;
+  }
 }
