@@ -8,6 +8,8 @@
   The unpacked extension drops from ~20 MB to ~7.5 MB.
 - `npm run check:extension-package` now rejects sourcemaps, files not referenced by
   the manifest or extension pages, and packages over an 8.5 MB budget.
+- Widget: `widget.js` shrinks from ~7.4 MB to ~29 KB. The widget no longer bundles the UK place index or geocodes in the browser; it sends `locationName` and the score API resolves it server-side. Coordinates are only sent when the page provides them (JSON-LD `geo` or `data-carbonrank-lat`/`-lon`). Remote, missing, and too-broad locations still render locally without a request.
+- Widget: `npm run build:widget` now writes to `dist/widget/` (override with `WIDGET_OUTDIR`) instead of the extension's `dist/`, and fails if the bundle contains the location index or exceeds a 100 KB budget.
 
 ## [1.0.0] - 2026-01-26
 
