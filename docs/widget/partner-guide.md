@@ -87,6 +87,18 @@ Remote roles are treated as 0 kgCO2e/yr when:
 }
 ```
 
+`lat`/`lon` are optional and must be sent together. When they are omitted the
+API resolves `locationName` (e.g. `"Manchester"`) to coordinates
+server-side with the same UK place index used by the extension.
+
+The client-side widget does not geocode in the browser. It sends `locationName`
+and only includes `lat`/`lon` when the page itself provides them, via
+`JobPosting` JSON-LD `geo` (`latitude`/`longitude`) or the job card attributes
+`data-carbonrank-lat`/`data-carbonrank-lon` (or `data-carbonrank-latitude`/
+`data-carbonrank-longitude`). Locations that are remote, missing, or too broad
+(e.g. "UK") are handled locally without a request. Partner endpoints must
+forward requests without coordinates unchanged.
+
 ## CSP and request security
 
 - Add the widget CDN to `script-src` and `style-src`.
@@ -104,8 +116,8 @@ Provide Subresource Integrity hashes in partner docs once assets are published:
 
 ## Demo deployment plan (static hosting)
 
-1) Build the widget assets: `npm run build:widget`.
-2) Upload `dist/widget-1.0.0.js` and `dist/widget-1.0.0.css` to a static host (S3, Cloudflare R2, Netlify).
+1) Build the widget assets: `npm run build:widget` (writes to `dist/widget/`; override with `WIDGET_OUTDIR`). The build fails if `widget.js` exceeds its size budget or bundles the location index.
+2) Upload `dist/widget/widget-1.0.0.js` and `dist/widget/widget-1.0.0.css` to a static host (S3, Cloudflare R2, Netlify).
 3) Enable long-lived cache headers (1 year) and versioned URLs.
 4) Share the CDN URL with partners and update the API allowlist.
 
@@ -113,4 +125,4 @@ Provide Subresource Integrity hashes in partner docs once assets are published:
 
 - **No badge appears**: ensure the widget script is loaded and `window.CarbonRankWidget.init()` runs.
 - **Cross-origin endpoint error**: configure a relative same-origin `apiBaseUrl` and proxy the request from the partner server.
-- **No data**: check that location data is present or that lat/lon can be resolved.
+- **No data**: check that location data is present and specific enough for the API to resolve (or provide lat/lon on the page).
