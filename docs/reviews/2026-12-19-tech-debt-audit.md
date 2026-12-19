@@ -38,14 +38,14 @@ These are closed. No further action needed:
 
 | # | Item | Type | I | R | E | Score | Status |
 | - | ---- | ---- | - | - | - | ----- | ------ |
-| 1 | Partner widget ships a 7.4 MB bundle | Architecture | 5 | 3 | 2 | **32** | Sub-agent: `agent/widget-bundle-size` |
-| 2 | Extension package contains 12.7 MB sourcemaps and stray widget files | Infrastructure | 3 | 2 | 1 | **25** | Sub-agent: `agent/extension-release-package` |
-| 3 | CI on Node 20 (end of life since April 2026) | Infrastructure | 2 | 3 | 1 | **25** | Sub-agent: `agent/dependency-security-upgrades` |
-| 4 | Vulnerable dev tooling, including `xlsx` with no fix | Dependency | 2 | 4 | 2 | **24** | Sub-agent: `agent/dependency-security-upgrades` |
+| 1 | Partner widget ships a 7.4 MB bundle | Architecture | 5 | 3 | 2 | **32** | Done: 7.4 MB → 29 KB |
+| 2 | Extension package contains 12.7 MB sourcemaps and stray widget files | Infrastructure | 3 | 2 | 1 | **25** | Done: 20.5 MB → 7.5 MB |
+| 3 | CI on Node 20 (end of life since April 2026) | Infrastructure | 2 | 3 | 1 | **25** | Done: Node 24, setup-node v7, cache v6 |
+| 4 | Vulnerable dev tooling, including `xlsx` with no fix | Dependency | 2 | 4 | 2 | **24** | Done: audit 15 → 0, xlsx removed |
 | 5 | No refresh process for the SBTi, ONS and Open Names data | Documentation | 3 | 3 | 2 | **24** | Backlog |
 | 6 | No secret scanning; CI token has default permissions | Infrastructure | 1 | 3 | 1 | **20** | Backlog (quick win) |
 | 7 | Undocumented legacy `CarbonRank*` public widget API | Documentation | 1 | 2 | 1 | **15** | Backlog |
-| 8 | Major dev-tool versions behind | Dependency | 2 | 2 | 3 | **12** | Sub-agent: `agent/dependency-security-upgrades` |
+| 8 | Major dev-tool versions behind | Dependency | 2 | 2 | 3 | **12** | Done except TypeScript 7 |
 | 9 | One tsconfig mixes DOM, Node and test types | Code | 2 | 2 | 3 | **12** | Backlog |
 | 10 | Service worker still carries the 7.3 MB location index | Architecture | 3 | 2 | 4 | **10** | Backlog |
 | 11 | Large modules with mixed responsibilities | Code | 3 | 2 | 4 | **10** | Backlog |
@@ -142,3 +142,19 @@ These are closed. No further action needed:
 - Item 9, split tsconfigs.
 - Item 10, service worker index. Measure before changing anything.
 - Item 11, split modules whenever a feature touches them.
+
+## Phase 1 outcome (2026-12-19)
+
+The three branches were merged one at a time into `claude/ecstatic-babbage-p1zomw`. Each branch's handoff note in `agents/handoff/agent/` has the details.
+
+- **Checks:** lint, typecheck, unit tests (38 files, 164 tests) and every build pass. `npm audit` reports 0 vulnerabilities.
+- **E2E:** smoke plus the 3 widget specs pass (4/4).
+- **Deferred:**
+  - **TypeScript 7.** typescript-eslint 8.x doesn't support it yet. Only one type error showed up (`page_score/index.ts:954`, the `hidden` type).
+  - **`actions/checkout`** stays on v6 (v7 is available).
+  - **`@types/node`** stays at `^24`, matching the CI runtime.
+- **New follow-ups:**
+  - **Pre-existing failure:** `tests/e2e/page_score_jobposting.spec.ts` fails with "element(s) not found", including on base `2c8376b`. Investigate it separately.
+  - **Zipping:** `dist/widget/` sits inside `dist/`. Leave it out when zipping the extension, or move the extension build to `dist/extension`.
+  - **Widget cache:** widget cache keys change, so partner caches start empty after deploy. Deploy scripts must copy widget assets from `dist/widget/`.
+  - **Toolchain versions:** jsdom 31 needs Node ≥ 22.22.2 or ≥ 24.15. Playwright 1.66 expects Chromium revision 1260.
