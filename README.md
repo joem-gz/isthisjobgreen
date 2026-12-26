@@ -31,7 +31,18 @@ npm install
 
 ```bash
 npm run build
+npm run check:extension-package
 ```
+
+`npm run build` is a release build: it clears its previous output in `dist/`
+(leaving `dist/widget/`, which belongs to `npm run build:widget`) and emits no
+sourcemaps. `npm run check:extension-package` fails if `dist/` contains
+sourcemaps, files the manifest and extension pages don't reference, or exceeds
+the package size budget.
+
+For debugging, `SOURCEMAP=1 npm run build` writes linked `.map` files next to
+the bundles (this build is not shippable and fails the package check), and
+`npm run dev` watches and rebuilds with sourcemaps.
 
 3) Load unpacked in Chrome:
 
@@ -39,6 +50,9 @@ npm run build
 - Enable Developer mode
 - Click "Load unpacked"
 - Select the `dist` folder
+
+When zipping `dist/` for the Chrome Web Store, exclude `dist/widget/` if a
+widget build has been run.
 
 ## Usage
 
@@ -75,6 +89,12 @@ npm run server:start
 - Cached locally: geocode lookups for home postcode (local storage).
 - Network calls: Postcodes.io (home postcode only), local Adzuna proxy for search queries.
 - Job locations are resolved locally via the OS Open Names index.
+
+## Security
+
+- Keep API credentials server-side and follow the
+  [credential handling and rotation guide](docs/security/credential-handling.md).
+- Enable the repository's pinned Gitleaks pre-commit hook before contributing.
 
 ## Notes and caveats
 

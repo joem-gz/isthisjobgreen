@@ -5,7 +5,6 @@ import {
   JobPostingExtract,
 } from "../../src/extractors/jobposting_jsonld";
 import { classifyLocation } from "../../src/geo/location_classifier";
-import { resolvePlaceFromLocationTokens } from "../../src/geo/place_resolver";
 import { createAttributionLink } from "../../src/ui/attribution";
 import { APP_LOG_PREFIX, APP_NAME } from "../../src/ui/brand";
 import { TOOLTIP_COPY } from "../../src/ui/copy/tooltips";
@@ -85,7 +84,10 @@ type WidgetScoreRequest = {
   jobUrl?: string;
 };
 
-type ResolvedLocation =
+// The widget never resolves place names itself: the location index is large and
+// lives on the server, which resolves `locationName` when no coordinates are sent.
+// Only cheap local checks (remote / missing / too broad) short-circuit here.
+type LocationCheck =
   | {
       kind: "wfh";
       reason: string;
@@ -95,10 +97,8 @@ type ResolvedLocation =
       reason: string;
     }
   | {
-      kind: "resolved";
-      lat: number;
-      lon: number;
-      locationName: string;
+      kind: "request";
+      location: Pick<WidgetScoreRequest, "locationName" | "lat" | "lon">;
     };
 
 type WidgetRuntime = {
@@ -233,23 +233,18 @@ function hasServerPayload(root: ParentNode): boolean {
   return nodes.some((node) => Boolean(normalizeText(node.getAttribute(DATA_ATTR))));
 }
 
-function resolveLocation(
+function checkLocation(
   locationName: string,
   lat?: number,
   lon?: number,
-  allowWfh = true,
-): ResolvedLocation {
+): LocationCheck {
   if (typeof lat === "number" && typeof lon === "number") {
-    return {
-      kind: "resolved",
-      lat,
-      lon,
-      locationName,
-    };
+    // Coordinates supplied by the page itself (JSON-LD geo or data attributes).
+    return { kind: "request", location: { locationName, lat, lon } };
   }
 
   const classification = classifyLocation(locationName);
-  if (classification.kind === "wfh" && allowWfh) {
+  if (classification.kind === "wfh") {
     return { kind: "wfh", reason: "Remote role" };
   }
 
@@ -257,21 +252,7 @@ function resolveLocation(
     return { kind: "no_data", reason: classification.reason };
   }
 
-  if (classification.kind === "wfh") {
-    return { kind: "no_data", reason: "Remote role" };
-  }
-
-  const resolved = resolvePlaceFromLocationTokens(classification.tokens);
-  if (resolved.kind === "unresolved") {
-    return { kind: "no_data", reason: "Cannot resolve place" };
-  }
-
-  return {
-    kind: "resolved",
-    lat: resolved.lat,
-    lon: resolved.lon,
-    locationName: resolved.chosenName,
-  };
+  return { kind: "request", location: { locationName: classification.raw } };
 }
 
 function isRemoteCandidate(jobPosting: JobPostingExtract): boolean {
@@ -688,38 +669,19 @@ function ensureDetailHost(doc: Document): HTMLElement {
   return host;
 }
 
-function renderResolvedPayload(
+function renderLocalPayload(
   host: HTMLElement,
-  resolved: ResolvedLocation,
+  check: Exclude<LocationCheck, { kind: "request" }>,
   doc: Document,
 ): void {
-  if (resolved.kind === "wfh") {
-    renderWidget(host, { status: "wfh", reason: resolved.reason }, doc);
+  if (check.kind === "wfh") {
+    renderWidget(host, { status: "wfh", reason: check.reason }, doc);
     return;
   }
 
-  if (resolved.kind === "no_data") {
-    renderWidget(host, { status: "no_data", reason: resolved.reason }, doc);
+  if (check.kind === "no_data") {
+    renderWidget(host, { status: "no_data", reason: check.reason }, doc);
   }
-}
-
-function buildJobPostingRequest(
-  jobPosting: JobPostingExtract,
-  locationName: string,
-  lat: number,
-  lon: number,
-  remoteFlag: boolean,
-  jobUrl: string,
-): WidgetScoreRequest {
-  return {
-    title: jobPosting.title,
-    employer: jobPosting.hiringOrganizationName,
-    locationName,
-    lat,
-    lon,
-    remoteFlag,
-    jobUrl,
-  };
 }
 
 function handleJobPosting(
@@ -736,22 +698,20 @@ function handleJobPosting(
 
   const locationName = formatJobLocation(jobPosting);
   const { lat, lon } = extractGeo(jobPosting);
-  const resolved = resolveLocation(locationName, lat, lon);
+  const check = checkLocation(locationName, lat, lon);
 
-  if (resolved.kind !== "resolved") {
-    renderResolvedPayload(host, resolved, doc);
+  if (check.kind !== "request") {
+    renderLocalPayload(host, check, doc);
     return;
   }
 
-  const jobUrl = normalizeText(doc.location?.href ?? "");
-  const request = buildJobPostingRequest(
-    jobPosting,
-    resolved.locationName,
-    resolved.lat,
-    resolved.lon,
+  const request: WidgetScoreRequest = {
+    title: jobPosting.title,
+    employer: jobPosting.hiringOrganizationName,
+    ...check.location,
     remoteFlag,
-    jobUrl,
-  );
+    jobUrl: normalizeText(doc.location?.href ?? ""),
+  };
   void requestScore(host, request, options, doc);
 }
 
@@ -839,18 +799,16 @@ function handleCard(
     parseNumber(card.getAttribute("data-carbonrank-lon")) ??
     parseNumber(card.getAttribute("data-carbonrank-longitude"));
 
-  const resolved = resolveLocation(locationName, lat, lon);
-  if (resolved.kind !== "resolved") {
-    renderResolvedPayload(host, resolved, doc);
+  const check = checkLocation(locationName, lat, lon);
+  if (check.kind !== "request") {
+    renderLocalPayload(host, check, doc);
     return;
   }
 
   const request: WidgetScoreRequest = {
     title,
     employer,
-    locationName: resolved.locationName,
-    lat: resolved.lat,
-    lon: resolved.lon,
+    ...check.location,
     remoteFlag: false,
     jobUrl: linkInfo.href,
   };
