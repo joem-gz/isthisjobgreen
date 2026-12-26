@@ -1,6 +1,6 @@
 import { geocodePostcode } from "../../geocoding/postcodes";
 import { fetchProxyJobs } from "../../search/api";
-import { scoreJobs } from "../../search/scoring";
+import { scoreSearchJobsViaRuntime } from "../../scoring/runtime";
 import { ProxyJob, ScoredJob, SearchQuery } from "../../search/types";
 import { DEFAULT_SETTINGS, getSettings, Settings } from "../../storage/settings";
 import { setAttributionLink } from "../../ui/attribution";
@@ -30,41 +30,29 @@ type SearchState = {
   savedSearches: SavedSearch[];
 };
 
-const form = document.querySelector<HTMLFormElement>("#search-form");
-const queryInput = document.querySelector<HTMLInputElement>("#search-query");
-const whereInput = document.querySelector<HTMLInputElement>("#search-where");
-const radiusInput = document.querySelector<HTMLInputElement>("#search-radius");
-const pageInput = document.querySelector<HTMLInputElement>("#search-page");
-const remoteOnlyInput = document.querySelector<HTMLInputElement>("#remote-only");
-const sortInput = document.querySelector<HTMLInputElement>("#sort-co2");
-const saveSearchButton = document.querySelector<HTMLButtonElement>("#save-search");
-const statusEl = document.querySelector<HTMLParagraphElement>("#status");
-const resultsEl = document.querySelector<HTMLUListElement>("#results");
-const savedSearchesEl = document.querySelector<HTMLUListElement>("#saved-searches");
-const savedJobsEl = document.querySelector<HTMLUListElement>("#saved-jobs");
-const homePostcodeEl = document.querySelector<HTMLSpanElement>("#home-postcode-value");
-const resultCountEl = document.querySelector<HTMLSpanElement>("#result-count");
-const attributionLink = document.querySelector<HTMLAnchorElement>("#search-attribution");
-
-if (
-  !form ||
-  !queryInput ||
-  !whereInput ||
-  !radiusInput ||
-  !pageInput ||
-  !remoteOnlyInput ||
-  !sortInput ||
-  !saveSearchButton ||
-  !statusEl ||
-  !resultsEl ||
-  !savedSearchesEl ||
-  !savedJobsEl ||
-  !homePostcodeEl ||
-  !resultCountEl ||
-  !attributionLink
-) {
-  throw new Error("Search page DOM missing required elements");
+function queryRequired<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) {
+    throw new Error(`Search page DOM missing required element: ${selector}`);
+  }
+  return element;
 }
+
+const form = queryRequired<HTMLFormElement>("#search-form");
+const queryInput = queryRequired<HTMLInputElement>("#search-query");
+const whereInput = queryRequired<HTMLInputElement>("#search-where");
+const radiusInput = queryRequired<HTMLInputElement>("#search-radius");
+const pageInput = queryRequired<HTMLInputElement>("#search-page");
+const remoteOnlyInput = queryRequired<HTMLInputElement>("#remote-only");
+const sortInput = queryRequired<HTMLInputElement>("#sort-co2");
+const saveSearchButton = queryRequired<HTMLButtonElement>("#save-search");
+const statusEl = queryRequired<HTMLParagraphElement>("#status");
+const resultsEl = queryRequired<HTMLUListElement>("#results");
+const savedSearchesEl = queryRequired<HTMLUListElement>("#saved-searches");
+const savedJobsEl = queryRequired<HTMLUListElement>("#saved-jobs");
+const homePostcodeEl = queryRequired<HTMLSpanElement>("#home-postcode-value");
+const resultCountEl = queryRequired<HTMLSpanElement>("#result-count");
+const attributionLink = queryRequired<HTMLAnchorElement>("#search-attribution");
 
 setAttributionLink(attributionLink);
 
@@ -126,11 +114,11 @@ async function refreshSavedSearches(): Promise<void> {
 
 async function refreshSavedJobs(): Promise<void> {
   state.savedJobs = await getSavedJobs();
-  const scored = scoreJobs(
+  const scored = await scoreSearchJobsViaRuntime(
     state.savedJobs,
     state.settings,
     state.homeLatLng,
-    { remoteOverride: false },
+    false,
   );
   renderSavedJobs(savedJobsEl, scored, async (id) => {
     await removeJob(id);
@@ -150,9 +138,12 @@ async function refreshSettings(): Promise<void> {
   }
 
   if (state.rawResults.length > 0) {
-    state.scoredResults = scoreJobs(state.rawResults, state.settings, state.homeLatLng, {
-      remoteOverride: state.lastQuery?.remoteOnly ?? false,
-    });
+    state.scoredResults = await scoreSearchJobsViaRuntime(
+      state.rawResults,
+      state.settings,
+      state.homeLatLng,
+      state.lastQuery?.remoteOnly ?? false,
+    );
     renderResults(resultsEl, state.scoredResults, sortInput.checked, handleSaveJob);
   }
 
@@ -167,9 +158,12 @@ async function runSearch(query: SearchQuery): Promise<void> {
   try {
     const response = await fetchProxyJobs(query);
     state.rawResults = response.results ?? [];
-    state.scoredResults = scoreJobs(state.rawResults, state.settings, state.homeLatLng, {
-      remoteOverride: query.remoteOnly,
-    });
+    state.scoredResults = await scoreSearchJobsViaRuntime(
+      state.rawResults,
+      state.settings,
+      state.homeLatLng,
+      query.remoteOnly,
+    );
     renderResults(resultsEl, state.scoredResults, sortInput.checked, handleSaveJob);
     setResultCount(response.count ?? state.rawResults.length);
     setStatus("Search complete.");
