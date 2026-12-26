@@ -6,6 +6,14 @@ import { ScoreBreakdown } from "../src/scoring/types";
 import { CommuteMode, Settings } from "../src/storage/settings";
 import { createLruCache } from "./cache";
 import { createRateLimiter, RateLimitConfig } from "./rate_limit";
+import {
+  findNearestStation,
+  NearestStation,
+  resolveOutcode,
+  resolveStationByName,
+  TravelData,
+} from "./travel_data";
+import type { WidgetEmployerSignals } from "./widget_employer";
 
 export type WidgetScoreRequest = {
   title?: string;
@@ -21,13 +29,23 @@ export type WidgetScoreRequestValidation =
   | { ok: true; value: WidgetScoreRequest }
   | { ok: false; error: string };
 
+/** Where the job is. Lets the widget work out each visitor's own commute locally. */
+export type WidgetPlace = {
+  name: string;
+  area?: string;
+  lat: number;
+  lon: number;
+  station?: NearestStation;
+};
+
 export type WidgetScoreResponse = {
   badgeText: string;
   status: "ok" | "wfh" | "no_data" | "error";
   score?: number;
   breakdown?: ScoreBreakdown;
   reason?: string;
-  employerSignals?: unknown;
+  place?: WidgetPlace;
+  employerSignals?: WidgetEmployerSignals;
 };
 
 export type WidgetPartnerConfig = {
@@ -65,6 +83,8 @@ export type WidgetServiceDependencies = {
     request: WidgetScoreRequest,
     defaults: WidgetScoreDefaults,
   ) => WidgetScoreResponse;
+  travelData?: TravelData;
+  lookupEmployer?: (employer: string) => WidgetEmployerSignals | undefined;
 };
 
 type WidgetScoreDefaults = {
@@ -248,10 +268,15 @@ function buildZeroBreakdown(defaults: WidgetScoreDefaults): ScoreBreakdown {
   };
 }
 
-function resolveLocation(request: WidgetScoreRequest):
+type ResolvedLocation =
   | { kind: "wfh"; reason: string }
   | { kind: "no_data"; reason: string }
-  | { kind: "resolved"; lat: number; lon: number; placeName: string } {
+  | { kind: "resolved"; lat: number; lon: number; placeName: string; area?: string };
+
+function resolveLocation(
+  request: WidgetScoreRequest,
+  travelData: TravelData | undefined,
+): ResolvedLocation {
   if (request.remoteFlag) {
     return { kind: "wfh", reason: "Remote role" };
   }
@@ -281,8 +306,23 @@ function resolveLocation(request: WidgetScoreRequest):
     return { kind: "no_data", reason: classification.reason };
   }
 
+  const district = travelData && resolveOutcode(locationName, travelData.outcodes);
+  if (district) {
+    return {
+      kind: "resolved",
+      lat: district.lat,
+      lon: district.lon,
+      placeName: district.outcode,
+    };
+  }
+
   const resolved = resolvePlaceFromLocationTokens(classification.tokens);
   if (resolved.kind === "unresolved") {
+    const station =
+      travelData && resolveStationByName(classification.tokens, travelData.stations);
+    if (station) {
+      return { kind: "resolved", lat: station.lat, lon: station.lon, placeName: station.name };
+    }
     return { kind: "no_data", reason: "Cannot resolve place" };
   }
 
@@ -290,15 +330,37 @@ function resolveLocation(request: WidgetScoreRequest):
     kind: "resolved",
     lat: resolved.lat,
     lon: resolved.lon,
-    placeName: resolved.chosenName,
+    placeName: resolved.displayName ?? resolved.chosenName,
+    area: resolved.area,
   };
+}
+
+function buildPlace(
+  resolved: Extract<ResolvedLocation, { kind: "resolved" }>,
+  travelData: TravelData | undefined,
+): WidgetPlace {
+  const place: WidgetPlace = {
+    name: resolved.placeName,
+    lat: Number(resolved.lat.toFixed(4)),
+    lon: Number(resolved.lon.toFixed(4)),
+  };
+  if (resolved.area && resolved.area !== resolved.placeName) {
+    place.area = resolved.area;
+  }
+  const station =
+    travelData && findNearestStation(resolved.lat, resolved.lon, travelData.stations);
+  if (station) {
+    place.station = station;
+  }
+  return place;
 }
 
 function scoreRequest(
   request: WidgetScoreRequest,
   defaults: WidgetScoreDefaults,
+  travelData: TravelData | undefined,
 ): WidgetScoreResponse {
-  const resolved = resolveLocation(request);
+  const resolved = resolveLocation(request, travelData);
   if (resolved.kind === "wfh") {
     return {
       status: "wfh",
@@ -337,6 +399,7 @@ function scoreRequest(
     badgeText: formatBadgeText("ok", score),
     score,
     breakdown,
+    place: buildPlace(resolved, travelData),
   };
 }
 
@@ -523,8 +586,11 @@ export function createWidgetService(
       };
     }
 
-    const scorer = deps.scoreJob ?? scoreRequest;
-    const response = scorer(request, defaults);
+    const scored = deps.scoreJob
+      ? deps.scoreJob(request, defaults)
+      : scoreRequest(request, defaults, deps.travelData);
+    const employerSignals = request.employer && deps.lookupEmployer?.(request.employer);
+    const response = employerSignals ? { ...scored, employerSignals } : scored;
     cache.set(cacheKey, response);
 
     return {

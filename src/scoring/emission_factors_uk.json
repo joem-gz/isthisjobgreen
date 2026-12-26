@@ -1,12 +1,14 @@
 {
-  "notes": "Approximate UK Government GHG conversion factors for passenger travel. Update with latest published values and document source in README.",
+  "notes": "UK Government GHG conversion factors 2026 (DESNZ, revised July 2026 flat file), Open Government Licence v3.0. Tailpipe or electricity use only, without fuel production. car: average car, unknown fuel, per vehicle km. bus: average local bus, per passenger km. rail: national rail, per passenger km. electric_car: average battery electric car, grid electricity including transmission losses, per vehicle km.",
+  "source_url": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2026",
   "unit": "kgCO2e_per_km",
-  "year": 2025,
+  "year": 2026,
   "modes": {
-    "car": 0.170,
-    "bus": 0.103,
-    "rail": 0.041,
+    "car": 0.16591,
+    "bus": 0.10151,
+    "rail": 0.03092,
     "walk": 0.0,
     "cycle": 0.0
-  }
+  },
+  "electric_car": 0.02951
 }

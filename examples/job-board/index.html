@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Example job board</title>
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="../../dist/widget/widget.css" />
+  </head>
+  <body>
+    <header>
+      <a class="site-name" href="index.html">Example Jobs</a>
+      <h1>Analyst jobs</h1>
+      <p>Made-up ads from made-up employers, with real places and travel data.</p>
+    </header>
+    <main class="job-list">
+      <article class="job-card">
+        <a class="job-card__link" href="job.html">Energy Data Analyst</a>
+        <p class="job-card__meta">
+          <span class="job-card__employer">Brightwater Energy</span> ·
+          <span class="job-card__location">Manchester</span> · £36,000 to £42,000
+        </p>
+        <p class="job-card__summary">Help us forecast demand. 2 days a week in the office.</p>
+        <div data-carbonrank-card-host></div>
+      </article>
+      <article class="job-card">
+        <a class="job-card__link" href="#2">Climate Policy Analyst</a>
+        <p class="job-card__meta">
+          <span class="job-card__employer">Tallis &amp; Co</span> ·
+          <span class="job-card__location">Hybrid remote in Leeds</span> · £41,000
+        </p>
+        <p class="job-card__summary">Shape net zero advice for local councils.</p>
+        <div data-carbonrank-card-host></div>
+      </article>
+      <article class="job-card">
+        <a class="job-card__link" href="#3">Supply Chain Analyst</a>
+        <p class="job-card__meta">
+          <span class="job-card__employer">Northgate Foods</span> ·
+          <span class="job-card__location">Warrington, Cheshire</span> · £34,500
+        </p>
+        <p class="job-card__summary">Keep fresh food moving across the North West.</p>
+        <div data-carbonrank-card-host></div>
+      </article>
+      <article class="job-card">
+        <a class="job-card__link" href="#4">Pricing Analyst</a>
+        <p class="job-card__meta">
+          <span class="job-card__employer">Harbour Mutual</span> ·
+          <span class="job-card__location">London, EC1</span> · £52,000
+        </p>
+        <p class="job-card__summary">Build fair prices for home insurance.</p>
+        <div data-carbonrank-card-host></div>
+      </article>
+      <article class="job-card">
+        <a class="job-card__link" href="#5">Reporting Analyst</a>
+        <p class="job-card__meta">
+          <span class="job-card__employer">Fernside Health</span> ·
+          <span class="job-card__location">Remote</span> · £38,000
+        </p>
+        <p class="job-card__summary">Turn clinic data into clear reports.</p>
+        <div data-carbonrank-card-host></div>
+      </article>
+      <article class="job-card">
+        <a class="job-card__link" href="#6">Field Data Analyst</a>
+        <p class="job-card__meta">
+          <span class="job-card__employer">Greenline Surveys</span> ·
+          <span class="job-card__location">Nationwide</span> · £33,000
+        </p>
+        <p class="job-card__summary">Travel to sites and tidy the numbers after.</p>
+        <div data-carbonrank-card-host></div>
+      </article>
+    </main>
+
+    <script src="../../dist/widget/widget.js"></script>
+    <script>
+      window.CarbonRankWidget?.init?.({
+        apiBaseUrl: "/api/widget/score",
+        cardSelector: ".job-card",
+        fields: {
+          employer: ".job-card__employer",
+          location: ".job-card__location",
+          link: ".job-card__link",
+        },
+      });
+    </script>
+  </body>
+</html>

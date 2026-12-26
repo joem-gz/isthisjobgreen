@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createWidgetService, WidgetScoreRequest } from "../../server/widget_service";
+import {
+  createWidgetService,
+  WidgetScoreRequest,
+  WidgetScoreResponse,
+} from "../../server/widget_service";
 import { classifyLocation } from "../../src/geo/location_classifier";
 import { resolvePlaceFromLocationTokens } from "../../src/geo/place_resolver";
 
@@ -26,7 +30,12 @@ function score(request: WidgetScoreRequest) {
     { apiKey: "valid", origin: null, ip: "127.0.0.1" },
   );
   expect(result.status).toBe(200);
-  return result.body;
+  return result.body as WidgetScoreResponse;
+}
+
+/** Only a lookup by name can add the county label; everything else must match. */
+function withoutArea(response: WidgetScoreResponse) {
+  return { ...response, place: response.place && { ...response.place, area: undefined } };
 }
 
 describe("widget server-side location resolution parity", () => {
@@ -43,7 +52,9 @@ describe("widget server-side location resolution parity", () => {
 
     const serverResolved = score({ locationName });
     expect(serverResolved).toMatchObject({ status: "ok" });
-    expect(serverResolved).toEqual(score(legacy as WidgetScoreRequest));
+    expect(withoutArea(serverResolved)).toEqual(
+      withoutArea(score(legacy as WidgetScoreRequest)),
+    );
   });
 
   it("reports unresolvable places as no-data, matching the old local result", () => {

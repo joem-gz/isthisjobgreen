@@ -82,6 +82,11 @@ npm run server:start
 - ONS Environmental Accounts — Atmospheric emissions: GHG emissions intensity
   (Table 1b). Snapshot stored in `server/data/ons/04atmosphericemissionsghgintensity.xlsx`
   under the Open Government Licence.
+- UK government GHG conversion factors 2026 — car, bus and rail emissions, in
+  `src/scoring/emission_factors_uk.json`. Update each summer.
+- Widget API: SBTi target list, gender pay gap reports, ONS Postcode Directory (postcode
+  districts) and NaPTAN rail stations, as snapshots in `server/data/`. See
+  [data attribution](docs/attribution.md).
 
 ## Privacy
 
