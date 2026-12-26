@@ -1,6 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import XLSX from "xlsx";
+import yauzl from "yauzl";
 
 const INPUT_PATH = resolve("server", "data", "ons", "04atmosphericemissionsghgintensity.xlsx");
 const OUTPUT_PATH = resolve("server", "data", "ons", "ons_intensity_map.json");
@@ -30,13 +30,164 @@ function quantile(sortedValues, q) {
   return lower + (upper - lower) * weight;
 }
 
-function colIndex(letter) {
-  return XLSX.utils.decode_col(letter); // 0-based
+// 0-based column index from letters ("A" => 0, "Y" => 24, "AA" => 26).
+function colIndex(letters) {
+  let n = 0;
+  for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+
+function colLetters(col0Based) {
+  let n = col0Based + 1;
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
 }
 
 function cellAddr(row1Based, col0Based) {
-  return XLSX.utils.encode_cell({ r: row1Based - 1, c: col0Based });
+  return `${colLetters(col0Based)}${row1Based}`;
 }
+
+// --- Minimal read-only XLSX access -------------------------------------------
+// The workbook is a checked-in ONS file; we only need cell values from one
+// sheet, so read the OOXML parts directly rather than depending on a full
+// spreadsheet library. Supports shared strings, inline strings, formula string
+// results, numbers and booleans (the cell types SpreadsheetML defines).
+
+function readZipEntries(path, wanted) {
+  return new Promise((resolveRead, rejectRead) => {
+    yauzl.open(path, { lazyEntries: true }, (openError, zip) => {
+      if (openError || !zip) {
+        rejectRead(openError ?? new Error(`Unable to open ${path}`));
+        return;
+      }
+      const found = new Map();
+      zip.on("error", rejectRead);
+      zip.on("end", () => resolveRead(found));
+      zip.on("entry", (entry) => {
+        if (!wanted(entry.fileName)) {
+          zip.readEntry();
+          return;
+        }
+        zip.openReadStream(entry, (streamError, stream) => {
+          if (streamError || !stream) {
+            rejectRead(streamError ?? new Error(`Unable to read ${entry.fileName}`));
+            return;
+          }
+          const chunks = [];
+          stream.on("data", (chunk) => chunks.push(chunk));
+          stream.on("error", rejectRead);
+          stream.on("end", () => {
+            found.set(entry.fileName, Buffer.concat(chunks).toString("utf8"));
+            zip.readEntry();
+          });
+        });
+      });
+      zip.readEntry();
+    });
+  });
+}
+
+function decodeXml(text) {
+  return text
+    .replace(/&(#x[0-9a-f]+|#\d+|lt|gt|quot|apos|amp);/gi, (_, ent) => {
+      if (ent[0] === "#") {
+        const code = ent[1] === "x" || ent[1] === "X" ? Number.parseInt(ent.slice(2), 16) : Number(ent.slice(1));
+        return String.fromCodePoint(code);
+      }
+      return { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" }[ent.toLowerCase()];
+    })
+    .replace(/_x([0-9a-f]{4})_/gi, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
+function attr(tag, name) {
+  const m = tag.match(new RegExp(`\\s${name}="([^"]*)"`));
+  return m ? decodeXml(m[1]) : undefined;
+}
+
+// Text of a string item (<si> or <is>): concatenated <t> runs, excluding phonetic (<rPh>) runs.
+function stringItemText(xml) {
+  const withoutPhonetic = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "");
+  let out = "";
+  for (const m of withoutPhonetic.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)) out += decodeXml(m[1]);
+  return out;
+}
+
+function resolvePartPath(target) {
+  if (target.startsWith("/")) return target.slice(1);
+  const parts = `xl/${target}`.split("/");
+  const stack = [];
+  for (const part of parts) {
+    if (part === "..") stack.pop();
+    else if (part !== ".") stack.push(part);
+  }
+  return stack.join("/");
+}
+
+function parseSheetCells(sheetXml, sharedStrings) {
+  const cells = {};
+  const cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+  for (const m of sheetXml.matchAll(cellRe)) {
+    const tag = m[1];
+    const body = m[2];
+    if (body === undefined) continue; // styled but empty cell
+    const ref = attr(tag, "r");
+    if (!ref) continue;
+    const type = attr(tag, "t") ?? "n";
+
+    if (type === "inlineStr") {
+      const is = body.match(/<is>([\s\S]*?)<\/is>/);
+      if (is) cells[ref] = { v: stringItemText(is[1]) };
+      continue;
+    }
+
+    const vMatch = body.match(/<v>([\s\S]*?)<\/v>/);
+    if (!vMatch) continue;
+    const raw = decodeXml(vMatch[1]);
+
+    if (type === "s") cells[ref] = { v: sharedStrings[Number(raw)] ?? "" };
+    else if (type === "str" || type === "e") cells[ref] = { v: raw };
+    else if (type === "b") cells[ref] = { v: raw === "1" };
+    else cells[ref] = { v: Number(raw) };
+  }
+  return cells;
+}
+
+async function readSheet(path, sheetName) {
+  const parts = await readZipEntries(
+    path,
+    (name) =>
+      name === "xl/workbook.xml" ||
+      name === "xl/_rels/workbook.xml.rels" ||
+      name === "xl/sharedStrings.xml" ||
+      name.startsWith("xl/worksheets/sheet"),
+  );
+  const workbookXml = parts.get("xl/workbook.xml");
+  const relsXml = parts.get("xl/_rels/workbook.xml.rels");
+  if (!workbookXml || !relsXml) throw new Error(`${path} is not a valid XLSX workbook`);
+
+  const sheetTag = [...workbookXml.matchAll(/<sheet\b[^>]*>/g)]
+    .map((m) => m[0])
+    .find((tag) => attr(tag, "name") === sheetName);
+  if (!sheetTag) return undefined;
+  const relId = attr(sheetTag, "r:id");
+  const relTag = [...relsXml.matchAll(/<Relationship\b[^>]*>/g)]
+    .map((m) => m[0])
+    .find((tag) => attr(tag, "Id") === relId);
+  const target = relTag && attr(relTag, "Target");
+  const sheetXml = target && parts.get(resolvePartPath(target));
+  if (!sheetXml) throw new Error(`Unable to locate worksheet part for sheet "${sheetName}"`);
+
+  const sstXml = parts.get("xl/sharedStrings.xml") ?? "";
+  const sharedStrings = [...sstXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => stringItemText(m[1]));
+
+  return parseSheetCells(sheetXml, sharedStrings);
+}
+// -----------------------------------------------------------------------------
 
 function getCell(ws, a1) {
   return ws[a1];
@@ -47,11 +198,12 @@ function getCellValue(ws, a1) {
   return cell ? cell.v : undefined;
 }
 
-// Use formatted text if present (avoids JS float quirks for labels like 10.1)
+// Numeric labels such as 10.1 / 11.07 are stored as numbers with the General
+// format, so String(value) gives the same text Excel displays.
 function getCellText(ws, a1) {
   const cell = getCell(ws, a1);
   if (!cell) return "";
-  return String(cell.w ?? cell.v ?? "").trim();
+  return String(cell.v ?? "").trim();
 }
 
 function findLatestYearRow(ws, yearCol0) {
@@ -167,9 +319,7 @@ function expandSicLabel(raw) {
 }
 
 async function build() {
-  const workbookBuf = await readFile(INPUT_PATH);
-  const wb = XLSX.read(workbookBuf, { type: "buffer" });
-  const ws = wb.Sheets[SHEET_NAME];
+  const ws = await readSheet(INPUT_PATH, SHEET_NAME);
   if (!ws) throw new Error(`Missing sheet "${SHEET_NAME}" in ${INPUT_PATH}`);
 
   const title = getCellText(ws, TABLE_TITLE_CELL);

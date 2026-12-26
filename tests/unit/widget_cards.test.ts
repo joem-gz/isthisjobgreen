@@ -8,6 +8,27 @@ function loadFixture(path: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
+function cardsDoc(cardsHtml: string): Document {
+  return new DOMParser().parseFromString(
+    `<html><body>${cardsHtml}</body></html>`,
+    "text/html",
+  );
+}
+
+function okFetchMock(score: number) {
+  return vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+    async () => ({ ok: true, json: async () => ({ status: "ok", score }) }) as Response,
+  );
+}
+
+function requestBody(fetchMock: ReturnType<typeof okFetchMock>, call = 0) {
+  const requestInit = fetchMock.mock.calls[call]?.[1];
+  if (!requestInit || typeof requestInit.body !== "string") {
+    throw new Error("Missing request body");
+  }
+  return JSON.parse(requestInit.body) as Record<string, unknown>;
+}
+
 const cardOptions = {
   apiBaseUrl: "/api/widget/score",
   cardSelector: ".job-card",
@@ -73,5 +94,121 @@ describe("widget job cards", () => {
     const hosts = doc.querySelectorAll(".job-card [data-carbonrank-card-host]");
     expect(hosts).toHaveLength(2);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends card location names without derived coordinates", async () => {
+    const doc = loadFixture("widget_cards_initial.html");
+    const fetchMock = okFetchMock(88);
+    vi.stubGlobal("fetch", fetchMock);
+
+    init({ doc, ...cardOptions, observeMutations: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestBody(fetchMock)).toEqual({
+      title: "Energy Analyst",
+      employer: "Acme Renewables",
+      locationName: "London",
+      remoteFlag: false,
+      jobUrl: "https://example.com/jobs/1",
+    });
+  });
+
+  it("passes through partner-provided card coordinates", async () => {
+    const doc = cardsDoc(
+      '<div class="job-card" data-carbonrank-lat="53.4808" data-carbonrank-lon="-2.2426">' +
+        '<a class="job-card__link" href="https://example.com/jobs/3">Planner</a>' +
+        '<span class="job-card__location">Manchester</span></div>' +
+        '<div class="job-card" data-carbonrank-latitude="51.4545" data-carbonrank-longitude="-2.5879">' +
+        '<a class="job-card__link" href="https://example.com/jobs/4">Ecologist</a>' +
+        '<span class="job-card__location">Bristol</span></div>',
+    );
+    const fetchMock = okFetchMock(64);
+    vi.stubGlobal("fetch", fetchMock);
+
+    init({ doc, ...cardOptions, observeMutations: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestBody(fetchMock, 0)).toMatchObject({
+      locationName: "Manchester",
+      lat: 53.4808,
+      lon: -2.2426,
+    });
+    expect(requestBody(fetchMock, 1)).toMatchObject({
+      locationName: "Bristol",
+      lat: 51.4545,
+      lon: -2.5879,
+    });
+  });
+
+  it("does not send a lone coordinate without its pair", async () => {
+    const doc = cardsDoc(
+      '<div class="job-card" data-carbonrank-lat="53.4808">' +
+        '<span class="job-card__location">Manchester</span></div>',
+    );
+    const fetchMock = okFetchMock(64);
+    vi.stubGlobal("fetch", fetchMock);
+
+    init({ doc, ...cardOptions, observeMutations: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const body = requestBody(fetchMock);
+    expect(body.locationName).toBe("Manchester");
+    expect(body).not.toHaveProperty("lat");
+    expect(body).not.toHaveProperty("lon");
+  });
+
+  it("short-circuits remote and no-data card locations without requests", async () => {
+    const doc = cardsDoc(
+      '<div class="job-card"><span class="job-card__location">Remote</span></div>' +
+        '<div class="job-card"><span class="job-card__location">Nationwide</span></div>' +
+        '<div class="job-card"><span class="job-card__location"></span></div>',
+    );
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    init({ doc, ...cardOptions, observeMutations: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const hosts = Array.from(doc.querySelectorAll(".job-card [data-carbonrank-card-host]"));
+    const rendered = hosts.map((host) => ({
+      badge: host.querySelector(".carbonrank-widget__badge")?.textContent,
+      reason: host.querySelector(".carbonrank-widget__reason")?.textContent,
+    }));
+    expect(rendered).toEqual([
+      { badge: "0 kgCO2e/yr", reason: "Remote role" },
+      { badge: "No data", reason: "Location too broad" },
+      { badge: "No data", reason: "Missing location" },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("lets the server report places it cannot resolve", async () => {
+    const doc = cardsDoc(
+      '<div class="job-card"><span class="job-card__location">Atlantis</span></div>',
+    );
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({
+            status: "no_data",
+            badgeText: "No data",
+            reason: "Cannot resolve place",
+          }),
+        }) as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    init({ doc, ...cardOptions, observeMutations: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const host = doc.querySelector(".job-card [data-carbonrank-card-host]");
+    expect(host?.querySelector(".carbonrank-widget__badge")?.textContent).toBe("No data");
+    expect(host?.querySelector(".carbonrank-widget__reason")?.textContent).toBe(
+      "Cannot resolve place",
+    );
   });
 });
