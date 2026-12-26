@@ -113,6 +113,8 @@ Request payload:
 }
 ```
 
+`locationName` can be a place, a postcode or the first half of a postcode.
+
 Response payload:
 
 ```
@@ -127,9 +129,33 @@ Response payload:
     "emissionFactorKgPerKm": 0.171,
     "annualKgCO2e": 581
   },
-  "reason": ""
+  "reason": "",
+  "place": {
+    "name": "Manchester",
+    "area": "North West",
+    "lat": 53.4789,
+    "lon": -2.2453,
+    "station": { "name": "Manchester Oxford Road", "km": 0.6 }
+  },
+  "employerSignals": {
+    "name": "Company",
+    "target": "set",
+    "matchedName": "Company plc",
+    "matchConfidence": "likely",
+    "alignment": "1.5°C",
+    "nearTermYear": 2030,
+    "netZeroYear": 2045
+  }
 }
 ```
+
+`place` is where the job is, so the widget can work out each visitor's own commute.
+`employerSignals` comes from the bundled SBTi snapshot; `target` is `set`,
+`committed`, `removed` or `not_listed`. Neither makes a network call.
+
+Postcode districts and stations come from `server/data/travel/`. Deploy that folder
+with the server: without it, scoring still works but postcodes and stations don't.
+Rebuild it with `scripts/build_travel_data.mjs`.
 
 ### Configuration
 

@@ -82,6 +82,9 @@ npm run server:start
 - ONS Environmental Accounts — Atmospheric emissions: GHG emissions intensity
   (Table 1b). Snapshot stored in `server/data/ons/04atmosphericemissionsghgintensity.xlsx`
   under the Open Government Licence.
+- Widget API: SBTi target list, ONS Postcode Directory (postcode districts) and UK
+  railway stations (ODbL), as snapshots in `server/data/`. See
+  [data attribution](docs/attribution.md).
 
 ## Privacy
 
