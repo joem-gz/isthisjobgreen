@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Energy Data Analyst · Example job board</title>
+    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="../../dist/widget/widget.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "JobPosting",
+        "title": "Energy Data Analyst",
+        "hiringOrganization": { "@type": "Organization", "name": "Brightwater Energy" },
+        "description": "<p>Help us forecast demand.</p><p>You'll spend 2 days a week in our Manchester office.</p>",
+        "jobLocation": {
+          "@type": "Place",
+          "address": { "@type": "PostalAddress", "addressLocality": "Manchester" }
+        },
+        "baseSalary": {
+          "@type": "MonetaryAmount",
+          "currency": "GBP",
+          "value": {
+            "@type": "QuantitativeValue",
+            "minValue": 36000,
+            "maxValue": 42000,
+            "unitText": "YEAR"
+          }
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a class="site-name" href="index.html">Example Jobs</a>
+    </header>
+    <main>
+      <article class="job-ad">
+        <h1>Energy Data Analyst</h1>
+        <p>Brightwater Energy · Manchester · £36,000 to £42,000</p>
+        <div data-carbonrank-detail></div>
+        <p>
+          Help us forecast demand. You'll spend 2 days a week in our Manchester office and work from
+          wherever suits you the rest of the time.
+        </p>
+      </article>
+    </main>
+
+    <script src="../../dist/widget/widget.js"></script>
+    <script>
+      window.CarbonRankWidget?.init?.({ apiBaseUrl: "/api/widget/score" });
+    </script>
+  </body>
+</html>

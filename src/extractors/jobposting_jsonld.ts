@@ -13,6 +13,10 @@ export type JobPostingExtract = {
   jobLocations: JobLocationExtract[];
   jobLocationType: string[];
   applicantLocationRequirements: string[];
+  /** Raw ad text, usually HTML. */
+  description?: string;
+  /** Raw schema.org value; readers must check its shape. */
+  baseSalary?: unknown;
 };
 
 type JsonLdObject = Record<string, unknown>;
@@ -244,6 +248,8 @@ export function extractJobPostingJsonLd(doc: Document): JobPostingExtract[] {
     applicantLocationRequirements: extractApplicantLocationRequirements(
       node.applicantLocationRequirements,
     ),
+    description: toTrimmedString(node.description) || undefined,
+    baseSalary: node.baseSalary,
   }));
 }
 

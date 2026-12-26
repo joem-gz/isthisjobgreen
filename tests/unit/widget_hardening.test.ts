@@ -123,6 +123,9 @@ describe("widget dialog", () => {
     const close = modal?.querySelector<HTMLButtonElement>(".carbonrank-widget__modal-close");
     expect(doc.activeElement).toBe(close);
 
+    const links = modal?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [];
+    const lastLink = links[links.length - 1];
+    lastLink.focus();
     const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     dialog?.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
@@ -136,6 +139,7 @@ describe("widget dialog", () => {
     });
     dialog?.dispatchEvent(shiftTab);
     expect(shiftTab.defaultPrevented).toBe(true);
+    expect(doc.activeElement).toBe(lastLink);
 
     doc.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(modal?.hidden).toBe(true);
@@ -143,13 +147,16 @@ describe("widget dialog", () => {
     doc.body.innerHTML = "";
   });
 
-  it("explains employer signals inline rather than in nested tooltips", () => {
+  it("explains the method inline rather than in nested tooltips", () => {
     const doc = createDoc(`<span data-carbonrank='{"status":"ok","score":5}'></span>`);
     renderAll({ doc });
     doc.querySelector<HTMLButtonElement>(".carbonrank-widget__how")?.click();
 
     const modal = doc.getElementById("carbonrank-widget-modal");
-    expect(modal?.querySelectorAll("dt")).toHaveLength(3);
+    const terms = Array.from(modal?.querySelectorAll("dt") ?? [], (term) => term.textContent);
+    expect(terms).toEqual(
+      expect.arrayContaining(["Distance", "Carbon", "Employer climate target", "Your privacy"]),
+    );
     expect(modal?.querySelector(".carbonrank-tooltip")).toBeNull();
   });
 });

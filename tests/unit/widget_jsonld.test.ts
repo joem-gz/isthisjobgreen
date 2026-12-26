@@ -54,19 +54,44 @@ describe("widget JobPosting JSON-LD", () => {
     ).toBeNull();
   });
 
-  it("renders remote JSON-LD roles without API calls", async () => {
+  it("scores remote JSON-LD roles straight away, then adds the employer check", async () => {
     const doc = loadFixture("../fixtures/widget_jobposting_remote.html");
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({
+            status: "wfh",
+            employerSignals: { name: "Remote Co", target: "committed" },
+          }),
+        }) as Response,
+    );
     vi.stubGlobal("fetch", fetchMock);
+
+    init({ doc, apiBaseUrl: "/api/widget/score" });
+    const readBadge = () =>
+      doc.querySelector("[data-carbonrank-detail] .carbonrank-widget__badge")?.textContent;
+    expect(readBadge()).toBe("0 kgCO2e/yr");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(readBadge()).toBe("0 kgCO2e/yr");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(requestBody(fetchMock).remoteFlag).toBe(true);
+    expect(doc.querySelector(".carbonrank-widget__employer-headline")?.textContent).toBe(
+      "Has promised a climate target",
+    );
+  });
+
+  it("keeps the remote score when the employer check fails", async () => {
+    const doc = loadFixture("../fixtures/widget_jobposting_remote.html");
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false }) as Response));
 
     init({ doc, apiBaseUrl: "/api/widget/score" });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const badge = doc.querySelector(
-      "[data-carbonrank-detail] .carbonrank-widget__badge",
-    );
-    expect(badge?.textContent).toBe("0 kgCO2e/yr");
-    expect(fetchMock).not.toHaveBeenCalled();
+    const widget = doc.querySelector("[data-carbonrank-detail] .carbonrank-widget");
+    expect(widget?.getAttribute("data-status")).toBe("wfh");
+    expect(widget?.querySelector(".carbonrank-widget__badge")?.textContent).toBe("0 kgCO2e/yr");
   });
 
   it("requests scores with geo coordinates when available", async () => {

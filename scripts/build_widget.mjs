@@ -49,6 +49,7 @@ async function build() {
     format: "iife",
     globalName: "CarbonRankWidget",
     platform: "browser",
+    minify: true,
     sourcemap: true,
     metafile: true,
     loader: {

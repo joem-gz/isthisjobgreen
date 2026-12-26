@@ -1,0 +1,70 @@
+/* A plain job site for the widget to live in. None of this is part of the widget. */
+body {
+  margin: 0;
+  background: #f4f5f7;
+  color: #1f2430;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+header,
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+header {
+  padding-top: 28px;
+}
+
+header p {
+  margin: 0;
+  color: #5a6172;
+}
+
+.site-name {
+  color: #2f3a8f;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+h1 {
+  margin: 10px 0 2px;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.job-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  margin-bottom: 48px;
+}
+
+.job-card,
+.job-ad {
+  padding: 18px 20px;
+  border: 1px solid #e0e3ea;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.job-ad {
+  margin: 24px 0 48px;
+}
+
+.job-card__link {
+  color: #2f3a8f;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.job-card__meta {
+  margin: 2px 0 0;
+  color: #5a6172;
+}
+
+.job-card__summary {
+  margin: 8px 0 12px;
+}
