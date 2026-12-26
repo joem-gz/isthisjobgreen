@@ -7,6 +7,7 @@ A visitor enters a postcode or town once. Every job on your site then shows thei
 
 - **Listing cards** get one line: a grade from A to G, time, cost and carbon. The lightest commute on the page is tagged once there are three or more to compare. Trips of more than two hours say so and get no grade.
 - **Job pages** get a panel with the full picture: ways to travel, days in the workplace, the employer's climate target and gender pay gap, and questions to ask at interview.
+- **Shortlist.** A bookmark on each job saves up to three. A "Compare" button then follows the visitor round your site and opens them side by side: time, cost, carbon, and what's left of their pay after tax and travel.
 
 To try it with real place data: `npm run build:widget && npm run demo:widget`, then open `http://127.0.0.1:8788/`.
 
@@ -42,7 +43,8 @@ a same-origin endpoint, as in the next section:
 ```
 
 Add `data-carbonrank-view="panel"` on job pages to show the full panel instead of
-the one-line version.
+the one-line version. For the shortlist, also set `data-carbonrank-employer` and
+`data-carbonrank-link` (the job's full URL).
 
 ## Client-side scan (pilots)
 
@@ -72,6 +74,7 @@ Options worth knowing:
 | Option | What it does |
 |---|---|
 | `theme` | `"light"` (default), `"dark"`, or `"auto"` to follow the visitor's system setting |
+| `shortlist` | `false` turns off the bookmarks and the "Compare" button, e.g. if you have your own shortlist |
 | `observeMutations` | `false` stops the widget watching for new cards, e.g. infinite scroll |
 | `fields.title` | Selector for the job title if it isn't the link text |
 
@@ -86,6 +89,19 @@ pages. To choose the spot, put an empty element there:
 To match your brand, set the colour tokens listed at the top of `widget.css`, such as
 `--carbonrank-accent`, on `.carbonrank-widget` and `.carbonrank-widget__modal` in a
 stylesheet loaded after it. Check the contrast of anything you change.
+
+The "Compare" button sits at the bottom of the screen, and only once something is
+shortlisted. If you have a sticky bar there, such as "Apply now", lift the button above it:
+
+```css
+.carbonrank-widget--tray {
+  --carbonrank-tray-offset: 80px;
+}
+```
+
+On listing cards, pay is read from the card's text ("£36,000 to £42,000", "£14.50 an
+hour"). On job pages it comes from `baseSalary` in your `JobPosting` data. Without either,
+the comparison leaves the money row blank for that job.
 
 The browser endpoint must be same-origin. It forwards the validated request from
 the partner server to the central IsThisJobGreen? API and adds the partner key
@@ -201,9 +217,10 @@ forward requests without coordinates unchanged.
 ## Visitor privacy
 
 - The visitor's home area, usual way to travel and days in the workplace are saved in `localStorage` under `isthisjobgreen:commute`, on your site only. "Change", then "Forget my details", deletes them.
+- Shortlisted jobs are saved the same way, under `isthisjobgreen:shortlist`. They are never sent anywhere. "Clear shortlist" deletes them.
 - Only the first half of a postcode is ever sent, even if someone types a full address with a postcode in it. It is never sent with a job.
 - "Check live times on Google Maps" is a plain link. Nothing goes to Google until the visitor clicks it.
-- Mention the `localStorage` entry in your privacy or cookie notice.
+- Mention both `localStorage` entries in your privacy or cookie notice.
 
 ## CSP and request security
 

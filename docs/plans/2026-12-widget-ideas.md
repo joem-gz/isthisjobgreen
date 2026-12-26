@@ -9,8 +9,8 @@ employer any good, and what should I ask? Ideas are grouped that way.
 
 1. **Real door-to-door times.** Our times are typical speeds over a straight line plus 30%. This
    is the weakest part of the estimate and the thing people will check first.
-2. **Shortlist and compare.** Save two or three jobs and see them side by side: time, cost,
-   carbon, pay after travel.
+2. **Sort by commute.** The question behind most searches. It needs a small hook so the job site
+   can reorder its own list.
 3. **How polluting is the industry?** The pay gap file also lists industry codes, which link to
    the ONS sector figures we already hold. It gives some context when an employer has no target.
 
@@ -25,6 +25,7 @@ employer any good, and what should I ask? Ideas are grouped that way.
 | Office days read from the ad | Ad text | n/a |
 | Employer climate target | SBTi list, already on the server | Existing snapshot |
 | Gender pay gap and employer size | Gender pay gap service, 11,163 employers | OGL (checked) |
+| Shortlist up to three jobs and compare them, including pay after tax and travel | Pay in the ad, plus all of the above | n/a |
 | Interview questions that fit the ad | All of the above | n/a |
 
 ## Getting there
@@ -54,11 +55,10 @@ employer any good, and what should I ask? Ideas are grouped that way.
 
 | Idea | Why it helps | Effort | Status |
 |---|---|---|---|
-| Shortlist and compare | People weigh up two or three jobs, not one | Medium | Next |
 | Sort by commute | The question behind most searches. Needs a small hook so the job site can reorder its own list | Small | Next |
-| Pay after travel on cards | "£34,500, about £27,400 after tax and travel" beats a bare salary | Small | Next |
+| Pay after travel on cards | "£34,500, about £27,400 after tax and travel" beats a bare salary. The sums are done for the shortlist, so it only needs a place on the card | Small | Next |
 | Job site passes the home area for signed-in users | No typing at all | Small | Later |
-| Email or share a comparison | Helps talk it over at home | Medium | Parked |
+| Email or share a shortlist | Helps talk it over at home | Medium | Later |
 | Home energy on remote days | Makes remote jobs an honest comparison rather than a flat zero | Medium | Later |
 
 ## Left out on purpose

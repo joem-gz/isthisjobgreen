@@ -9,6 +9,9 @@
   cost against advertised pay, interview questions and a "Greenest commute here" tag.
 - Widget: employer climate targets from the SBTi list, and gender pay gap and employer size
   from the government's 2025-26 reports.
+- Widget: shortlist up to three jobs and compare them side by side, including what's left of
+  the pay after tax and travel. `shortlist: false` turns it off.
+- Widget: pay is read from listing cards, not only from job pages.
 - Widget: `theme` option (`light`, `dark`, `auto`), retry after a failed request, and
   `data-carbonrank-view="panel"` for server-rendered job pages.
 - Widget API: `place` and `employerSignals` in the response, and postcodes in `locationName`.
@@ -19,7 +22,7 @@
   0.031 kg/km); car and bus move by under 3%. This changes scores in the extension too.
 - Widget: remote JSON-LD roles now make one request, for the employer details.
 - Widget: listing cards no longer carry the attribution link; it is in the dialog.
-- Widget: `widget.js` is now minified (48 KB).
+- Widget: `widget.js` is now minified (62 KB).
 - `npm run build` now clears its previous output in `dist/` (keeping `dist/widget/`)
   and no longer emits sourcemaps; set `SOURCEMAP=1` for a debug build with maps.
   The unpacked extension drops from ~20 MB to ~7.5 MB.
