@@ -1,18 +1,50 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { parse } from "csv-parse/sync";
+import proj4 from "proj4";
 
 // Builds the two server-side travel snapshots used by the widget API.
 //
-//   node scripts/build_travel_data.mjs --postcodes <uk-address.json.gz> --stations <stations.json>
+//   node scripts/build_travel_data.mjs --postcodes <uk-address.json.gz> --stations <naptan-rail.csv>
 //
 // --postcodes: data/uk-address.json.gz from the npm package `uk-address-lookup`
 //              (ONS Postcode Directory, Open Government Licence v3.0)
-// --stations:  stations.json from the npm package `uk-railway-stations` (ODbL 1.0)
+// --stations:  https://naptan.api.dft.gov.uk/v1/access-nodes?dataFormat=csv&atcoAreaCodes=910
+//              (NaPTAN, Department for Transport, Open Government Licence v3.0)
 const OUTCODES_PATH = resolve("server", "data", "travel", "outcodes.json");
 const STATIONS_PATH = resolve("server", "data", "travel", "stations.json");
 const MIN_OUTCODES = 2_500;
 const MIN_STATIONS = 2_300;
+const SAME_STATION_KM = 1;
+
+proj4.defs(
+  "EPSG:27700",
+  "+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 +ellps=airy +towgs84=446.448,-125.157,542.06,0.15,0.247,0.842,-20.489 +units=m +no_defs",
+);
+
+// Marked active in NaPTAN, but no use for getting to work: heritage lines, closed
+// stations, and bus and ferry stops listed under rail.
+const NOT_FOR_COMMUTING = new Set([
+  "Alston",
+  "Bishop's Lydeard",
+  "British Steel Redcar",
+  "Corfe Castle",
+  "Frosterley",
+  "IBM (Greenock)",
+  "Kirkhaugh",
+  "Lintley",
+  "Newcastle Airport Metro Station",
+  "Norton Bridge",
+  "Porthmadog Harbour Ffestiniog Railway Station",
+  "Sampford Courtenay",
+  "Slaggyford",
+  "Southease - Piddinghoe Road",
+  "Southsea Hoverport",
+  "Stanhope",
+  "Tan-y-Bwlch Ffestiniog Railway Station",
+  "Wolsingham",
+]);
 
 function readArg(name) {
   const index = process.argv.indexOf(`--${name}`);
@@ -88,14 +120,48 @@ async function buildOutcodes(input) {
   console.log(`outcodes: ${rows.length}`);
 }
 
+function readStation(record) {
+  let lat = Number(record.Latitude);
+  let lon = Number(record.Longitude);
+  if (!lat || !lon) {
+    // Newer Elizabeth line stations only have grid references.
+    [lon, lat] = proj4("EPSG:27700", "EPSG:4326", [
+      Number(record.Easting),
+      Number(record.Northing),
+    ]);
+  }
+  const name = record.CommonName.replace(/\s*\(?Rail Station\)?$/i, "")
+    .replace(/\s+(?:High Level|Low Level|Loop Line|LL)$/, "")
+    .trim();
+  return { code: record.ATCOCode.replace(/^9100/, ""), name, lat, lon };
+}
+
 async function buildStations(input) {
-  const source = JSON.parse(await readFile(input, "utf-8"));
-  const rows = source
-    .filter(
-      (station) =>
-        typeof station.stationName === "string" && isInGreatBritain(station.lat, station.long),
-    )
-    .map((station) => [station.crsCode, [station.stationName, round(station.lat), round(station.long)]])
+  const records = parse(await readFile(input), { columns: true, bom: true });
+  const byName = new Map();
+  for (const record of records) {
+    if (record.StopType !== "RLY" || record.Status !== "active") {
+      continue;
+    }
+    const station = readStation(record);
+    if (NOT_FOR_COMMUTING.has(station.name) || !isInGreatBritain(station.lat, station.lon)) {
+      continue;
+    }
+    // Big stations have an entry for each group of platforms. One is enough.
+    const known = byName.get(station.name) ?? [];
+    const isRepeat = known.some(
+      (other) =>
+        Math.hypot(other.lat - station.lat, (other.lon - station.lon) * 0.6) * 111 <
+        SAME_STATION_KM,
+    );
+    if (!isRepeat) {
+      byName.set(station.name, [...known, station]);
+    }
+  }
+
+  const rows = [...byName.values()]
+    .flat()
+    .map(({ code, name, lat, lon }) => [code, [name, round(lat), round(lon)]])
     .sort(([a], [b]) => a.localeCompare(b));
   if (rows.length < MIN_STATIONS) {
     throw new Error(`Expected at least ${MIN_STATIONS} stations, got ${rows.length}`);
@@ -103,10 +169,11 @@ async function buildStations(input) {
   await writeSnapshot(
     STATIONS_PATH,
     {
-      source: "uk-railway-stations 1.13.0 (David Wheatley), derived from Trainline EU stations",
-      source_url: "https://github.com/davwheat/uk-railway-stations",
-      license: "Open Database License (ODbL) 1.0",
-      note: "National Rail stations in Great Britain by CRS code: [name, lat, lon]. This file is a derived database and stays under the ODbL.",
+      source: "NaPTAN rail stations, Department for Transport, December 2026",
+      source_url: "https://www.gov.uk/government/publications/national-public-transport-access-node-schema",
+      license: "Open Government Licence v3.0",
+      attribution: "Contains public sector information licensed under the Open Government Licence v3.0.",
+      note: "Working rail stations in Great Britain by TIPLOC code: [name, lat, lon]. Heritage lines and closed stations are left out.",
     },
     "stations",
     formatRows(rows),
@@ -118,7 +185,7 @@ const postcodes = readArg("postcodes");
 const stations = readArg("stations");
 if (!postcodes && !stations) {
   console.error(
-    "Usage: node scripts/build_travel_data.mjs --postcodes <uk-address.json.gz> --stations <stations.json>",
+    "Usage: node scripts/build_travel_data.mjs --postcodes <uk-address.json.gz> --stations <naptan-rail.csv>",
   );
   process.exit(1);
 }

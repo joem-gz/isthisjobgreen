@@ -401,8 +401,8 @@ export const METHOD_SOURCES: ReadonlyArray<[label: string, url: string]> = [
     "https://www.gov.uk/government/statistics/national-travel-survey-2025",
   ],
   ["SBTi target dashboard", "https://sciencebasedtargets.org/target-dashboard"],
-  ["UK railway stations (ODbL)", "https://github.com/davwheat/uk-railway-stations"],
+  ["NaPTAN rail stations", "https://www.gov.uk/government/publications/national-public-transport-access-node-schema"],
 ];
 
 export const METHOD_NOTICE =
-  "Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains ONS data under the Open Government Licence v3.0.";
+  "Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains ONS, Department for Transport and other public sector information licensed under the Open Government Licence v3.0.";
