@@ -20,6 +20,8 @@ import {
   ProxyServerConfig,
 } from "./config";
 import { CommuteMode } from "../src/storage/settings";
+import { loadTravelData } from "./travel_data";
+import { createWidgetEmployerLookup } from "./widget_employer";
 import {
   createWidgetService,
   parseWidgetPartners,
@@ -124,6 +126,9 @@ const widgetService = createWidgetService({
   defaultCommuteMode: WIDGET_COMMUTE_MODE,
   defaultOfficeDays: WIDGET_OFFICE_DAYS,
   defaultRateLimit: proxyServerConfig.widgetRateLimit,
+}, {
+  travelData: loadTravelData(),
+  lookupEmployer: createWidgetEmployerLookup(sbtiSnapshot),
 });
 
 function sendJson(
