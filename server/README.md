@@ -126,8 +126,8 @@ Response payload:
     "distanceKm": 12.3,
     "officeDaysPerWeek": 3,
     "annualKm": 3394,
-    "emissionFactorKgPerKm": 0.171,
-    "annualKgCO2e": 581
+    "emissionFactorKgPerKm": 0.166,
+    "annualKgCO2e": 563
   },
   "reason": "",
   "place": {
@@ -144,18 +144,32 @@ Response payload:
     "matchConfidence": "likely",
     "alignment": "1.5°C",
     "nearTermYear": 2030,
-    "netZeroYear": 2045
+    "netZeroYear": 2045,
+    "payGap": {
+      "reportedBy": "Company Limited",
+      "matchConfidence": "exact",
+      "medianPercent": 4.8,
+      "typicalPercent": 8,
+      "reportYear": "2025-26",
+      "employees": "1,000 to 4,999"
+    }
   }
 }
 ```
 
 `place` is where the job is, so the widget can work out each visitor's own commute.
 `employerSignals` comes from the bundled SBTi snapshot; `target` is `set`,
-`committed`, `removed` or `not_listed`. Neither makes a network call.
+`committed`, `removed` or `not_listed`. `payGap` is there when one clear match files a
+gender pay gap report; a positive `medianPercent` means women earn less. None of this
+makes a network call.
 
-Postcode districts and stations come from `server/data/travel/`. Deploy that folder
-with the server: without it, scoring still works but postcodes and stations don't.
-Rebuild it with `scripts/build_travel_data.mjs`.
+Deploy these folders with the server. Without them scoring still works, but the
+features that need them switch off:
+
+| Folder | Used for | Rebuild with |
+|---|---|---|
+| `server/data/travel/` | Postcodes and stations | `scripts/build_travel_data.mjs` |
+| `server/data/gender_pay_gap/` | Pay gap and employer size | `scripts/build_gender_pay_gap.mjs` |
 
 ### Configuration
 

@@ -18,7 +18,7 @@ const CONTENT_TYPES = {
   ".map": "application/json",
 };
 
-// The example employers are made up, so the real SBTi list knows nothing about them.
+// The example employers are made up, so the real lists know nothing about them.
 const DEMO_EMPLOYERS = {
   "Brightwater Energy": {
     target: "set",
@@ -27,6 +27,14 @@ const DEMO_EMPLOYERS = {
     alignment: "1.5°C",
     nearTermYear: 2030,
     netZeroYear: 2040,
+    payGap: {
+      reportedBy: "Brightwater Energy Limited",
+      matchConfidence: "exact",
+      medianPercent: 11.2,
+      typicalPercent: 8,
+      reportYear: "2025-26",
+      employees: "1,000 to 4,999",
+    },
   },
   "Tallis & Co": {
     target: "committed",

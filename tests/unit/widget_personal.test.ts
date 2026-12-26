@@ -331,6 +331,22 @@ describe("job page panel", () => {
     expect(document.body.textContent).toMatch(/About \d+% of take-home pay/);
   });
 
+  it("shows the pay gap when there is a report, and ignores one it can't read", async () => {
+    const payGap = { reportedBy: "Acme Limited", matchConfidence: "exact", medianPercent: 12 };
+    stubScores({ employerSignals: { name: "Acme", target: "set", payGap } });
+    showJobPage();
+    await settle();
+    expect(document.body.textContent).toContain("Women earn 88p for every £1 men earn");
+
+    stubScores({
+      employerSignals: { name: "Acme", target: "set", payGap: { ...payGap, medianPercent: "12" } },
+    });
+    showJobPage();
+    await settle();
+    expect(document.body.textContent).toContain("Approved climate target");
+    expect(document.body.textContent).not.toContain("for every £1");
+  });
+
   it("does not judge a recruitment agency as if it were the employer", async () => {
     stubScores({ employerSignals: { name: "Acme", target: "set" } });
     showJobPage({ description: "Acme Talent is an employment agency. Our client is a retailer." });

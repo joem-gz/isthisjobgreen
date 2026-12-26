@@ -18,6 +18,7 @@ import {
   suggestImprovement,
   suggestQuestions,
   summariseEmployer,
+  summarisePayGap,
 } from "../../widget/src/copy";
 import type { WidgetPlace } from "../../widget/src/payload";
 
@@ -194,11 +195,55 @@ describe("widget wording", () => {
     const summary = summariseEmployer({ name: "Corner Shop", target: "not_listed" });
     expect(summary.tone).toBe("neutral");
     expect(summary.detail).toContain("a question to ask rather than a red flag");
+    const bigEmployer = summariseEmployer({
+      name: "Big Co",
+      target: "not_listed",
+      payGap: { reportedBy: "Big Co Limited", matchConfidence: "exact", medianPercent: 5 },
+    });
+    expect(bigEmployer.detail).toContain("A parent company may be listed instead");
+    expect(bigEmployer.detail).not.toContain("small employers");
     expect(
       summariseEmployer({ name: "Big Co", target: "set", nearTermYear: 2030, netZeroYear: 2045 })
         .detail,
     ).toBe("Checked by the Science Based Targets initiative: cuts due by 2030, net zero by 2045.");
     expect(summariseEmployer({ name: "Big Co", target: "removed" }).tone).toBe("warning");
+  });
+
+  it.each([
+    [17, "Women earn 83p for every £1 men earn"],
+    [0.3, "Women and men earn about the same"],
+    [-10.4, "Women earn £1.10 for every £1 men earn"],
+  ])("puts a pay gap of %d% in pence", (medianPercent, headline) => {
+    const summary = summarisePayGap({
+      reportedBy: "Acme Stores Limited",
+      matchConfidence: "likely",
+      medianPercent,
+      typicalPercent: 8,
+      reportYear: "2025-26",
+      employees: "Less than 250",
+    });
+    expect(summary.headline).toBe(headline);
+    expect(summary.details).toEqual([
+      "Median hourly pay across everyone, not people in the same job. The typical employer reports 92p.",
+      "Filed by Acme Stores Limited (less than 250 staff) for 2025-26. Check it's the same company.",
+    ]);
+  });
+
+  it("only raises a pay gap that is wider than usual", () => {
+    const ask = (medianPercent: number) =>
+      suggestQuestions({
+        isRemote: true,
+        viaAgency: false,
+        employer: {
+          name: "Acme",
+          target: "set",
+          payGap: { reportedBy: "Acme", matchConfidence: "exact", medianPercent, typicalPercent: 8 },
+        },
+      }).at(-1);
+    expect(ask(20)).toBe(
+      "Your pay gap report has women earning 80p for every £1 men earn. What's changing?",
+    );
+    expect(ask(4)).toBe("How would this role help you hit your climate target?");
   });
 
   it("asks about what the ad leaves out", () => {

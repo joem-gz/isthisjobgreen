@@ -892,7 +892,7 @@
 .carbonrank-widget__employer {
   display: flex;
   gap: 12px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .carbonrank-widget__employer-icon {
@@ -907,12 +907,12 @@
   color: var(--carbonrank-ink-muted);
 }
 
-.carbonrank-widget__section[data-tone="good"] .carbonrank-widget__employer-icon {
+.carbonrank-widget__employer[data-tone="good"] .carbonrank-widget__employer-icon {
   background: var(--carbonrank-accent);
   color: var(--carbonrank-on-accent);
 }
 
-.carbonrank-widget__section[data-tone="warning"] .carbonrank-widget__employer-icon {
+.carbonrank-widget__employer[data-tone="warning"] .carbonrank-widget__employer-icon {
   background: var(--carbonrank-warn-bg);
   color: var(--carbonrank-warn-ink);
 }

@@ -9,7 +9,7 @@ import {
   workingDaysTravelling,
 } from "./commute";
 import type { WorkplaceDays } from "./job_text";
-import type { WidgetEmployerSignals, WidgetPlace } from "./payload";
+import type { WidgetEmployerSignals, WidgetPayGap, WidgetPlace } from "./payload";
 
 export const MODE_LABELS: Record<TravelMode, string> = {
   walk: "Walk",
@@ -263,10 +263,47 @@ export function summariseEmployer(signals: WidgetEmployerSignals): EmployerSumma
       return {
         tone: "neutral",
         headline: "No approved climate target found",
-        detail:
-          "It isn't on the Science Based Targets list. Most small employers aren't, so treat this as a question to ask rather than a red flag.",
+        // Anyone filing a pay gap report is a sizeable employer, often part of a group.
+        detail: signals.payGap
+          ? "We couldn't find it on the Science Based Targets list. A parent company may be listed instead, so it's worth asking."
+          : "It isn't on the Science Based Targets list. Most small employers aren't, so treat this as a question to ask rather than a red flag.",
       };
   }
+}
+
+/** What women earn there for every £1 men earn, in pence. */
+function womensPence(gapPercent: number): number {
+  return Math.round(100 - gapPercent);
+}
+
+function formatPence(pence: number): string {
+  return pence < 100 ? `${pence}p` : `£${(pence / 100).toFixed(2)}`;
+}
+
+export function summarisePayGap(payGap: WidgetPayGap): { headline: string; details: string[] } {
+  const pence = womensPence(payGap.medianPercent);
+  const { employees, reportYear, typicalPercent } = payGap;
+  const staff = employees
+    ? ` (${employees.charAt(0).toLowerCase()}${employees.slice(1)} staff)`
+    : "";
+  const typical =
+    typicalPercent === undefined
+      ? ""
+      : ` The typical employer reports ${formatPence(womensPence(typicalPercent))}.`;
+  const details = [
+    `Median hourly pay across everyone, not people in the same job.${typical}`,
+    `Filed by ${payGap.reportedBy}${staff}${reportYear ? ` for ${reportYear}` : ""}.`,
+  ];
+  if (payGap.matchConfidence === "likely") {
+    details[1] += " Check it's the same company.";
+  }
+  return {
+    headline:
+      pence === 100
+        ? "Women and men earn about the same"
+        : `Women earn ${formatPence(pence)} for every £1 men earn`,
+    details,
+  };
 }
 
 export function suggestQuestions(input: {
@@ -325,6 +362,12 @@ export function suggestQuestions(input: {
       default:
         questions.push("Do you measure your carbon footprint, and is there a target to cut it?");
     }
+    const { medianPercent = 0, typicalPercent = 0 } = input.employer?.payGap ?? {};
+    if (medianPercent > typicalPercent) {
+      questions.push(
+        `Your pay gap report has women earning ${formatPence(womensPence(medianPercent))} for every £1 men earn. What's changing?`,
+      );
+    }
   }
   return questions;
 }
@@ -380,6 +423,10 @@ export const METHOD_SECTIONS: ReadonlyArray<[term: string, description: string]>
     "Whether the employer appears in the Science Based Targets initiative's list (January 2026 snapshot). It shows a public promise, not a measured footprint.",
   ],
   [
+    "Gender pay gap",
+    "From the government's gender pay gap service, 2025-26 reports. Employers with 250 or more staff must file one. We show median hourly pay, and which company filed it, only when the match is clear.",
+  ],
+  [
     "Your privacy",
     "Your area and travel choices are saved in this browser, for this site only. We only ever send the first half of a postcode, and never alongside the job you're looking at.",
   ],
@@ -401,6 +448,7 @@ export const METHOD_SOURCES: ReadonlyArray<[label: string, url: string]> = [
     "https://www.gov.uk/government/statistics/national-travel-survey-2025",
   ],
   ["SBTi target dashboard", "https://sciencebasedtargets.org/target-dashboard"],
+  ["Gender pay gap service", "https://gender-pay-gap.service.gov.uk/"],
   ["NaPTAN rail stations", "https://www.gov.uk/government/publications/national-public-transport-access-node-schema"],
 ];
 

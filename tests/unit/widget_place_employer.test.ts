@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createPayGapLookup, loadPayGapSnapshot } from "../../server/gender_pay_gap";
 import { loadSbtiSnapshot } from "../../server/sbti_snapshot";
 import { loadTravelData } from "../../server/travel_data";
 import { createWidgetEmployerLookup } from "../../server/widget_employer";
@@ -21,7 +22,10 @@ const service = createWidgetService(
   },
   {
     travelData: loadTravelData(),
-    lookupEmployer: createWidgetEmployerLookup(loadSbtiSnapshot()),
+    lookupEmployer: createWidgetEmployerLookup(
+      loadSbtiSnapshot(),
+      createPayGapLookup(loadPayGapSnapshot()),
+    ),
   },
 );
 
@@ -89,6 +93,15 @@ describe("widget API employer signals", () => {
       alignment: "1.5°C",
       nearTermYear: 2034,
       netZeroYear: 2040,
+      payGap: {
+        // Not the parent, Octopus Energy Group Limited, which files its own report.
+        reportedBy: "Octopus Energy Limited",
+        matchConfidence: "exact",
+        medianPercent: 1.3,
+        typicalPercent: 8,
+        reportYear: "2025-26",
+        employees: "1,000 to 4,999",
+      },
     });
   });
 
@@ -104,5 +117,43 @@ describe("widget API employer signals", () => {
     expect(
       score({ remoteFlag: true, employer: "Octopus Energy Group Limited" }),
     ).toMatchObject({ status: "wfh", employerSignals: { target: "set" } });
+  });
+});
+
+describe("gender pay gap lookup", () => {
+  const sizes = ["250 to 499", "20,000 or more"];
+  const lookup = createPayGapLookup({
+    meta: { report_year: "2025-26", typical_gap: 8, sizes },
+    employers: [
+      ["Acme Stores Limited", 4.8, 1],
+      ["Acme Insurance Limited", 17, 0],
+      ["Birch Limited", 3, 0],
+      ["Birch Group plc", 9, 0],
+      ["Cedar Services Limited", 1, 0],
+      ["Cedar UK Limited", 2, 0],
+      ["Dove Services Limited", 5, 0],
+      ["Dove UK Limited", 6, 1],
+    ],
+  });
+
+  it.each([
+    ["Acme Stores Ltd", "Acme Stores Limited", "exact"],
+    ["Acme", "Acme Stores Limited", "likely"],
+    ["ACME PLC", "Acme Stores Limited", "likely"],
+    ["Birch", "Birch Limited", "exact"],
+    ["Dove", "Dove UK Limited", "likely"],
+  ])("matches %s to %s", (employer, reportedBy, matchConfidence) => {
+    expect(lookup(employer)).toMatchObject({ reportedBy, matchConfidence });
+  });
+
+  it.each(["Cedar", "Acme Foods", "Elm", "Limited", ""])(
+    "says nothing about %j rather than guess",
+    (employer) => {
+      expect(lookup(employer)).toBeUndefined();
+    },
+  );
+
+  it("switches off without a snapshot", () => {
+    expect(createPayGapLookup(null)("Acme")).toBeUndefined();
   });
 });

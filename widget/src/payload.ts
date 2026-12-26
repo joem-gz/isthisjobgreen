@@ -17,6 +17,17 @@ export type WidgetPlace = {
   station?: { name: string; km: number };
 };
 
+/** From the employer's yearly gender pay gap report, if it has to file one. */
+export type WidgetPayGap = {
+  reportedBy: string;
+  matchConfidence: "exact" | "likely";
+  /** Median hourly gap in percent. Positive means women earn less. */
+  medianPercent: number;
+  typicalPercent?: number;
+  reportYear?: string;
+  employees?: string;
+};
+
 export type WidgetEmployerSignals = {
   name: string;
   target: "set" | "committed" | "removed" | "not_listed";
@@ -25,6 +36,7 @@ export type WidgetEmployerSignals = {
   alignment?: string;
   nearTermYear?: number;
   netZeroYear?: number;
+  payGap?: WidgetPayGap;
 };
 
 export type WidgetPayload = {
@@ -41,6 +53,7 @@ const MAX_BADGE_TEXT_LENGTH = 40;
 const MAX_REASON_LENGTH = 160;
 const MAX_NAME_LENGTH = 80;
 const MAX_ALIGNMENT_LENGTH = 24;
+const MAX_PAY_GAP_PERCENT = 100;
 const WIDGET_STATUSES: readonly WidgetStatus[] = ["ok", "wfh", "no_data", "error", "loading"];
 const EMPLOYER_TARGETS: readonly WidgetEmployerSignals["target"][] = [
   "set",
@@ -110,6 +123,28 @@ export function normalizePlace(value: unknown): WidgetPlace | undefined {
   return place;
 }
 
+function isPercent(value: unknown): value is number {
+  return isFiniteNumber(value) && Math.abs(value) < MAX_PAY_GAP_PERCENT;
+}
+
+function normalizePayGap(value: unknown): WidgetPayGap | undefined {
+  if (!isRecord(value) || !isPercent(value.medianPercent)) {
+    return undefined;
+  }
+  const reportedBy = cleanString(value.reportedBy, MAX_NAME_LENGTH);
+  if (!reportedBy) {
+    return undefined;
+  }
+  return {
+    reportedBy,
+    matchConfidence: value.matchConfidence === "exact" ? "exact" : "likely",
+    medianPercent: value.medianPercent,
+    typicalPercent: isPercent(value.typicalPercent) ? value.typicalPercent : undefined,
+    reportYear: cleanString(value.reportYear, MAX_ALIGNMENT_LENGTH),
+    employees: cleanString(value.employees, MAX_ALIGNMENT_LENGTH),
+  };
+}
+
 function normalizeEmployerSignals(value: unknown): WidgetEmployerSignals | undefined {
   if (!isRecord(value)) {
     return undefined;
@@ -136,6 +171,10 @@ function normalizeEmployerSignals(value: unknown): WidgetEmployerSignals | undef
   const netZeroYear = cleanYear(value.netZeroYear);
   if (netZeroYear) {
     signals.netZeroYear = netZeroYear;
+  }
+  const payGap = normalizePayGap(value.payGap);
+  if (payGap) {
+    signals.payGap = payGap;
   }
   return signals;
 }

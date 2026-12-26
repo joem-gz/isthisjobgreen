@@ -20,6 +20,7 @@ import {
   ProxyServerConfig,
 } from "./config";
 import { CommuteMode } from "../src/storage/settings";
+import { createPayGapLookup, loadPayGapSnapshot } from "./gender_pay_gap";
 import { loadTravelData } from "./travel_data";
 import { createWidgetEmployerLookup } from "./widget_employer";
 import {
@@ -128,7 +129,10 @@ const widgetService = createWidgetService({
   defaultRateLimit: proxyServerConfig.widgetRateLimit,
 }, {
   travelData: loadTravelData(),
-  lookupEmployer: createWidgetEmployerLookup(sbtiSnapshot),
+  lookupEmployer: createWidgetEmployerLookup(
+    sbtiSnapshot,
+    createPayGapLookup(loadPayGapSnapshot()),
+  ),
 });
 
 function sendJson(

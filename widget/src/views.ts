@@ -16,6 +16,7 @@ import {
   describeGrade,
   describeReplacedMode,
   describeTime,
+  EmployerSummary,
   describeMode,
   formatBadgeKg,
   formatCost,
@@ -32,9 +33,10 @@ import {
   suggestImprovement,
   suggestQuestions,
   summariseEmployer,
+  summarisePayGap,
 } from "./copy";
 import { openDialog } from "./dialog";
-import { countTo, el, externalLink, icon, pop } from "./dom";
+import { countTo, el, externalLink, icon, IconName, pop } from "./dom";
 import type { WorkplaceDays } from "./job_text";
 import { resolveAnnualKg, WidgetEmployerSignals, WidgetPayload, WidgetStatus } from "./payload";
 import { getPreferences, Preferences } from "./preferences";
@@ -825,41 +827,61 @@ function createCommutePart(
   return { node, update };
 }
 
+function createFact(
+  doc: Document,
+  iconName: IconName,
+  tone: EmployerSummary["tone"],
+  headline: string,
+  details: string[],
+): HTMLElement {
+  return el(
+    doc,
+    "div",
+    "employer",
+    { "data-tone": tone },
+    el(doc, "span", "employer-icon", {}, icon(doc, iconName)),
+    el(
+      doc,
+      "div",
+      "employer-text",
+      {},
+      el(doc, "p", "employer-headline", {}, headline),
+      ...details.map((detail) => el(doc, "p", "employer-detail", {}, detail)),
+    ),
+  );
+}
+
 function createEmployerPart(view: WidgetView, signals: WidgetEmployerSignals): PanelPart {
   const { doc } = view;
-  const summary = summariseEmployer(signals);
-  const isLooseMatch = signals.matchConfidence === "likely" && signals.matchedName;
+  const { payGap } = signals;
+  const climate = summariseEmployer(signals);
+  const climateDetails = [climate.detail];
+  if (signals.matchConfidence === "likely" && signals.matchedName) {
+    climateDetails.push(
+      `Closest match on the list: ${signals.matchedName}. Check it's the same company.`,
+    );
+  }
+  const facts = [
+    createFact(
+      doc,
+      climate.tone === "good" ? "check" : "target",
+      climate.tone,
+      climate.headline,
+      climateDetails,
+    ),
+  ];
+  if (payGap) {
+    const { headline, details } = summarisePayGap(payGap);
+    facts.push(createFact(doc, "people", "neutral", headline, details));
+  }
   return {
     node: el(
       doc,
       "section",
       "section",
-      { "data-tone": summary.tone },
-      el(doc, "h3", "section-title", {}, `Is ${signals.name} serious about climate?`),
-      el(
-        doc,
-        "div",
-        "employer",
-        {},
-        el(doc, "span", "employer-icon", {}, icon(doc, summary.tone === "good" ? "check" : "target")),
-        el(
-          doc,
-          "div",
-          "employer-text",
-          {},
-          el(doc, "p", "employer-headline", {}, summary.headline),
-          el(doc, "p", "employer-detail", {}, summary.detail),
-          isLooseMatch
-            ? el(
-                doc,
-                "p",
-                "employer-detail",
-                {},
-                `Closest match on the list: ${signals.matchedName}. Check it's the same company.`,
-              )
-            : null,
-        ),
-      ),
+      {},
+      el(doc, "h3", "section-title", {}, `What's ${signals.name} like?`),
+      ...facts,
     ),
   };
 }
@@ -870,7 +892,7 @@ function createAgencyPart(doc: Document): PanelPart {
       doc,
       "section",
       "section",
-      { "data-tone": "neutral" },
+      {},
       el(doc, "h3", "section-title", {}, "Who's the employer?"),
       el(
         doc,
