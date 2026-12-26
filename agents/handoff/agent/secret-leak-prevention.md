@@ -1,7 +1,7 @@
 # Handoff: agent/secret-leak-prevention
 
 ## Summary
-- Add a read-only GitHub Actions workflow that scans full Git history with Gitleaks on pushes and pull requests.
+- Add a read-only GitHub Actions workflow that scans new commits with Gitleaks on pushes and pull requests; a manual run scans full history.
 - Pin checkout, Gitleaks Action, and Gitleaks scanner versions.
 - Add the matching pinned pre-commit hook and a credential storage/rotation runbook.
 

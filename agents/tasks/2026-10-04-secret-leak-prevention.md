@@ -14,7 +14,7 @@ Won’t change: inspect, copy, rotate, or commit any real credentials; change ap
 - focused README links if needed
 
 ## Success criteria
-- Secret scanning runs with read-only repository permissions and full history on pushes and pull requests.
+- Secret scanning runs with read-only repository permissions on pushes and pull requests (new commits only; a manual run scans full history).
 - Action and scanner versions are pinned.
 - Developers can enable an equivalent staged-file pre-commit check.
 - Documentation explains storage, rotation, incident response, and placeholder-only examples without containing credential material.

@@ -18,9 +18,13 @@ screenshots, logs, issue descriptions, or pull-request text.
 
 ## Leak prevention
 
-CI scans full Git history on every push and pull request. To scan staged changes
-before commit, install [pre-commit](https://pre-commit.com/) and enable the
-repository hook:
+CI scans the new commits on every push and the pull request's commits on every
+pull request. It does not rescan older history on those runs. To scan the full
+history, run the Secret scan workflow manually from the Actions tab
+(`workflow_dispatch`).
+
+To scan staged changes before commit, install
+[pre-commit](https://pre-commit.com/) and enable the repository hook:
 
 ```bash
 pre-commit install
