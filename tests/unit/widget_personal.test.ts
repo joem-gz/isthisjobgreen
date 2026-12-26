@@ -207,6 +207,23 @@ describe("listing cards", () => {
     expect(tagged()).toEqual([]);
   });
 
+  it("calls a trip of over two hours a move, and never the greenest commute", async () => {
+    stubScores();
+    getPreferences(document).update({ home: { name: "TR1", lat: 50.26, lon: -5.05 } });
+    showCards(["Leeds"], ["Manchester"], ["Warrington"]);
+    await settle();
+    expect(pills()[0].textContent).toBe("Over 2 hours each wayMore of a move than a commute");
+    expect(document.querySelector(".carbonrank-widget__tag--best")).toBeNull();
+  });
+
+  it("reads office days next to other text without a space between them", async () => {
+    stubScores();
+    getPreferences(document).update({ home: M20 });
+    showCards(["Manchester", "<span>£42,000</span><span>2 days a week in the office</span>"]);
+    await settle();
+    expect(pills()[0].textContent).toContain("2 days a week");
+  });
+
   it("does not crown a winner with only two cards", async () => {
     stubScores();
     getPreferences(document).update({ home: M20 });

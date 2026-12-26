@@ -338,6 +338,21 @@ function resolveCardLink(
   };
 }
 
+/** Joins text with spaces, so "£42,000" and "2 days" in neighbouring tags stay apart. */
+function readCardText(card: HTMLElement, doc: Document): string {
+  const walker = doc.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+  const parts: string[] = [];
+  let length = 0;
+  while (length < MAX_CARD_TEXT_LENGTH && walker.nextNode()) {
+    const text = normalizeText(walker.currentNode.textContent).replace(/\s+/g, " ");
+    if (text) {
+      parts.push(text);
+      length += text.length;
+    }
+  }
+  return parts.join(" ");
+}
+
 function ensureCardHost(card: HTMLElement, doc: Document): HTMLElement {
   const existing = card.querySelector(`[${CARD_HOST_ATTR}]`);
   if (existing instanceof HTMLElement) {
@@ -359,7 +374,7 @@ function handleCard(
   }
 
   // Read the ad before adding our own text to the card.
-  const cardText = (card.textContent ?? "").slice(0, MAX_CARD_TEXT_LENGTH);
+  const workplaceDays = findWorkplaceDays(readCardText(card, doc));
   const host = ensureCardHost(card, doc);
   card.setAttribute(CARD_PROCESSED_ATTR, "true");
 
@@ -384,7 +399,6 @@ function handleCard(
     parseNumber(card.getAttribute("data-carbonrank-longitude"));
 
   const context: JobContext = { title, employer };
-  const workplaceDays = findWorkplaceDays(cardText.replace(/\s+/g, " "));
   if (workplaceDays) {
     context.workplaceDays = workplaceDays;
   }

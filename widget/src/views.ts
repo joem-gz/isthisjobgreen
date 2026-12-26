@@ -345,14 +345,18 @@ function createPill(view: WidgetView): { root: HTMLElement; refresh: (reveal: bo
     setStatus(root, status);
     const contents: Array<Node | null> = [];
 
-    if (commute) {
+    if (commute?.isTooFar) {
+      // Nobody makes this trip three days a week, so a grade would only be noise.
+      contents.push(
+        icon(doc, "pin"),
+        text("Over 2 hours each way", "More of a move than a commute"),
+      );
+    } else if (commute) {
       const { chosen } = commute;
       contents.push(
         createGrade(doc, gradeFor(chosen.annualKg)),
         text(
-          commute.isTooFar
-            ? "Over 2 hours each way"
-            : `${formatMinutes(chosen.minutes)} · ${formatCostPerYear(chosen.annualCost)}`,
+          `${formatMinutes(chosen.minutes)} · ${formatCostPerYear(chosen.annualCost)}`,
           // Narrow cards drop the days rather than wrapping onto a third line.
           el(
             doc,
@@ -439,8 +443,10 @@ function revealPill(view: WidgetView, root: HTMLElement): void {
 function markBestCommute(doc: Document): void {
   const scored = Array.from(viewsByDoc.get(doc)?.values() ?? [])
     .filter((view) => view.kind === "pill" && view.host.isConnected)
-    .map((view) => ({ view, kg: commuteFor(view)?.chosen.annualKg }))
-    .filter((entry): entry is { view: WidgetView; kg: number } => entry.kg !== undefined);
+    .flatMap((view) => {
+      const commute = commuteFor(view);
+      return commute ? [{ view, kg: commute.isTooFar ? Infinity : commute.chosen.annualKg }] : [];
+    });
   const lightest = Math.min(...scored.map((entry) => entry.kg));
   const hasContest =
     scored.length >= MIN_CARDS_FOR_BEST && scored.some((entry) => entry.kg > lightest);

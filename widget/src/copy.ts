@@ -144,7 +144,7 @@ export function compareWithAverage(commute: Commute): string {
 export function describeTime(commute: Commute): string {
   const days = workingDaysTravelling(roundMinutes(commute.chosen.minutes), commute.days);
   const rounded = Math.max(1, Math.round(days));
-  return `About ${rounded} working ${rounded === 1 ? "day" : "days"} a year`;
+  return `Adds up to ${rounded} working ${rounded === 1 ? "day" : "days"} a year`;
 }
 
 const COST_NOTES: Record<TravelMode, string> = {
