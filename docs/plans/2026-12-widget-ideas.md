@@ -7,24 +7,24 @@ employer any good, and what should I ask? Ideas are grouped that way.
 
 ## Do these next
 
-1. **Gender pay gap data.** One free government file gives pay gap, employer size and industry
-   codes for every employer with 250 or more staff. It adds a fairness signal job seekers care
-   about, and the industry codes unlock the ONS sector figures we already hold.
-2. **Real door-to-door times.** Our times are typical speeds over a straight line plus 30%. This
+1. **Real door-to-door times.** Our times are typical speeds over a straight line plus 30%. This
    is the weakest part of the estimate and the thing people will check first.
-3. **Shortlist and compare.** Save two or three jobs and see them side by side: time, cost,
+2. **Shortlist and compare.** Save two or three jobs and see them side by side: time, cost,
    carbon, pay after travel.
+3. **How polluting is the industry?** The pay gap file also lists industry codes, which link to
+   the ONS sector figures we already hold. It gives some context when an employer has no target.
 
 ## Built in this change
 
 | Idea | Data | Licence |
 |---|---|---|
 | Your own commute, from one postcode or town | ONS Postcode Directory, OS Open Names | OGL (checked) |
-| Walk, cycle, train, bus, electric car and car compared | Government emission factors, HMRC, ORR, National Travel Survey | OGL |
-| Nearest station, so trains only show when they're realistic | uk-railway-stations | ODbL (checked) |
+| Walk, cycle, train, bus, electric car and car compared | Government emission factors 2026, HMRC, ORR, National Travel Survey | OGL |
+| Nearest station, so trains only show when they're realistic | NaPTAN | OGL |
 | Cost as a share of take-home pay | Salary in the ad, tax rates | n/a |
 | Office days read from the ad | Ad text | n/a |
 | Employer climate target | SBTi list, already on the server | Existing snapshot |
+| Gender pay gap and employer size | Gender pay gap service, 11,163 employers | OGL (checked) |
 | Interview questions that fit the ad | All of the above | n/a |
 
 ## Getting there
@@ -34,7 +34,6 @@ employer any good, and what should I ask? Ideas are grouped that way.
 | Real public transport times and changes | Settles "could I actually do this?" | TravelTime or Google (paid), or OpenTripPlanner on open timetables | Large | Next |
 | Local bus fares | £2 is only right in England outside London | Bus Open Data Service, OGL | Medium | Later |
 | Season ticket prices | A better cost for regular rail commuters | Rail Delivery Group fares feed | Medium | Later |
-| Swap station data to NaPTAN | Same facts, simpler licence than ODbL | NaPTAN, OGL | Small | Next |
 | Northern Ireland | Not covered at all today | ONSPD has a separate licence for BT postcodes | Small | Later |
 | "Use my location" | Saves typing on phones | Browser geolocation, rounded before use | Small | Later |
 | Is moving worth it? | Useful when every route takes over two hours | ONS private rents by area, OGL | Medium | Later |
@@ -44,8 +43,7 @@ employer any good, and what should I ask? Ideas are grouped that way.
 
 | Idea | Why it helps | Data | Effort | Status |
 |---|---|---|---|---|
-| Gender pay gap and employer size | Direct, comparable fairness signal | Gender pay gap service, OGL | Medium | Next |
-| How polluting is the industry? | Context when there's no climate target | ONS intensity, already on the server | Small once industry codes are in | Next |
+| How polluting is the industry? | Context when there's no climate target | ONS intensity, already on the server, plus industry codes from the pay gap file | Small | Next |
 | Real Living Wage badge | Matters most on lower-paid ads | Living Wage Foundation list, needs permission | Medium | Ask them |
 | Disability Confident | Tells disabled applicants who guarantees interviews | Government employer list, OGL | Small | Later |
 | B Corp badge | A well-known mark | B Lab directory, check terms | Small | Later |
@@ -74,5 +72,8 @@ employer any good, and what should I ask? Ideas are grouped that way.
 
 - The extension still uses straight-line distance. The widget adds 30%, so the two give
   different numbers for the same trip. Pick one.
-- The electric car factor is provisional.
-- Costs and tax bands change every year. Someone needs to own that update each April.
+- In a spot check of 80 employer names, 33 had no clear pay gap match. Some, such as PwC and
+  Sainsbury's, are big names that file under another name. A short hand-made list of aliases
+  would fix those.
+- Costs, tax bands, emission factors and pay gap reports change every year. Someone needs to own
+  that update.

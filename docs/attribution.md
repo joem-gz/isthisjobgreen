@@ -8,18 +8,18 @@
 - ONS Postcode Directory, February 2026 (OGL) — centre of each postcode district.
   Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data
   © Royal Mail copyright and database right 2026. Source: Office for National Statistics.
-- UK railway stations by David Wheatley (ODbL 1.0) — station names and positions.
-  `server/data/travel/stations.json` is a derived database and stays under the ODbL:
-  keep the notice in the file, and share any changes to it under the same licence.
+- NaPTAN rail stations, Department for Transport, December 2026 (OGL) — station names and
+  positions.
+- Gender pay gap service, 2025-26 reports (OGL) — median hourly pay gap and employer size.
+  Only the figures shown are kept; the source file also names people.
 
 ## Figures used by the widget
-- UK government GHG conversion factors — car, bus and rail emissions.
+- UK government GHG conversion factors 2026 (OGL) — car, electric car, bus and rail emissions.
+  Also used by the extension and the score API.
 - HMRC advisory fuel rates, 1 December 2026 — 19p a mile petrol, 7p a mile electric.
 - ORR passenger rail usage, 2025-26 — average fare per km.
 - £2 bus fare cap, England outside London, 2027.
 - National Travel Survey 2025 — average commute.
 
 ## Notes
-- The electric car factor (0.045 kg/km) is provisional. Check it against the current
-  government conversion factors before release.
 - Sector intensity values are industry baselines, not company-specific footprints.

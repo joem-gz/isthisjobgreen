@@ -1,12 +1,12 @@
 # IsThisJobGreen? Widget Partner Guide
 
 ## Overview
-The IsThisJobGreen? widget shows job seekers what a job's commute would mean for them: time, cost and carbon, plus whether the employer has an approved climate target.
+The IsThisJobGreen? widget shows job seekers what a job's commute would mean for them: time, cost and carbon, plus the employer's climate target and gender pay gap.
 
 A visitor enters a postcode or town once. Every job on your site then shows their own commute, worked out in their browser.
 
 - **Listing cards** get one line: a grade from A to G, time, cost and carbon. The lightest commute on the page is tagged once there are three or more to compare. Trips of more than two hours say so and get no grade.
-- **Job pages** get a panel with the full picture: ways to travel, days in the workplace, the employer's climate target and questions to ask at interview.
+- **Job pages** get a panel with the full picture: ways to travel, days in the workplace, the employer's climate target and gender pay gap, and questions to ask at interview.
 
 To try it with real place data: `npm run build:widget && npm run demo:widget`, then open `http://127.0.0.1:8788/`.
 
@@ -130,7 +130,7 @@ Remote roles are treated as 0 kgCO2e/yr when:
 
 Two things to know:
 - If the ad names an office and a number of days in it, the job counts as a commute even when it is tagged `TELECOMMUTE`.
-- Remote roles show 0 kg straight away and make one request, with `remoteFlag: true`, for the employer's climate target.
+- Remote roles show 0 kg straight away and make one request, with `remoteFlag: true`, for the employer details.
 
 ## API request payload
 
@@ -181,13 +181,22 @@ forward requests without coordinates unchanged.
     "matchConfidence": "likely",
     "alignment": "1.5°C",
     "nearTermYear": 2030,
-    "netZeroYear": 2045
+    "netZeroYear": 2045,
+    "payGap": {
+      "reportedBy": "Acme Limited",
+      "matchConfidence": "exact",
+      "medianPercent": 4.8,
+      "typicalPercent": 8,
+      "reportYear": "2025-26",
+      "employees": "1,000 to 4,999"
+    }
   }
 }
 ```
 
 - `score` and `breakdown` use the API's own default home, set with `WIDGET_HOME_LAT`/`WIDGET_HOME_LON`. The widget only shows them when there is no `place`.
 - `employerSignals.target` is `set`, `committed`, `removed` or `not_listed`, from the Science Based Targets initiative's list. Most small employers aren't on it.
+- `employerSignals.payGap` comes from the government's gender pay gap service. It is missing for most employers with fewer than 250 staff, and whenever the match isn't clear. A positive `medianPercent` means women earn less.
 
 ## Visitor privacy
 

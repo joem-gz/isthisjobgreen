@@ -7,14 +7,17 @@
   for every job. It is worked out in the browser, so changes are instant.
 - Widget: A to G commute grade, ways to travel, days in the workplace read from the ad,
   cost against advertised pay, interview questions and a "Greenest commute here" tag.
-- Widget: employer climate targets from the SBTi list.
+- Widget: employer climate targets from the SBTi list, and gender pay gap and employer size
+  from the government's 2025-26 reports.
 - Widget: `theme` option (`light`, `dark`, `auto`), retry after a failed request, and
   `data-carbonrank-view="panel"` for server-rendered job pages.
 - Widget API: `place` and `employerSignals` in the response, and postcodes in `locationName`.
 - `npm run demo:widget` serves an example job board with real place data.
 
 ### Changed
-- Widget: remote JSON-LD roles now make one request, for the employer's climate target.
+- Emission factors now use the 2026 government figures. Rail drops by a quarter (0.041 to
+  0.031 kg/km); car and bus move by under 3%. This changes scores in the extension too.
+- Widget: remote JSON-LD roles now make one request, for the employer details.
 - Widget: listing cards no longer carry the attribution link; it is in the dialog.
 - Widget: `widget.js` is now minified (48 KB).
 - `npm run build` now clears its previous output in `dist/` (keeping `dist/widget/`)
