@@ -42,8 +42,8 @@ describe("widget commute estimates", () => {
   it("adds 30% to the straight line and counts both ways for 46 weeks", () => {
     const commute = estimateCommute(home, jobAt(10), "car", 3);
     expect(commute.km).toBeCloseTo(13, 1);
-    // 13 km x 2 trips x 3 days x 46 weeks x 0.17 kg
-    expect(commute.chosen.annualKg).toBeCloseTo(610, -1);
+    // 13 km x 2 trips x 3 days x 46 weeks x 0.16591 kg
+    expect(commute.chosen.annualKg).toBeCloseTo(595, -1);
     // 3,588 km at 19p a mile
     expect(commute.chosen.annualCost).toBeCloseTo(424, -1);
   });

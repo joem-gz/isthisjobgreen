@@ -53,8 +53,7 @@ const STATION_WALK_KM = 1.5;
 
 const KG_PER_KM: Record<TravelMode, number> = {
   ...emissionFactors.modes,
-  // Average battery car on UK grid electricity. Provisional: check against the DESNZ tables.
-  ev: 0.045,
+  ev: emissionFactors.electric_car,
 };
 
 const COST = {
