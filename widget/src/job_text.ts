@@ -103,3 +103,48 @@ export function readAnnualPay(baseSalary: unknown): number | undefined {
   const annual = amount && amount * (PAY_PERIODS_PER_YEAR[unit] ?? NaN);
   return annual && annual >= MIN_ANNUAL_PAY && annual <= MAX_ANNUAL_PAY ? annual : undefined;
 }
+
+const AMOUNT = "£\\s?(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{1,2}))?(k)?";
+const PAY = new RegExp(
+  `${AMOUNT}(?:\\s*(?:-|–|—|to|and)\\s*${AMOUNT.replace("£", "£?")})?(?!\\d|[.,]\\d)`,
+  "gi",
+);
+const PAY_PERIOD = /^\s*(?:gross\s*)?(?:an?|per|\/|p\.?)\s*(hour|hr|h|day|d|week|wk|w|month|m|annum|year|yr|a)\b/i;
+const PAY_PERIOD_UNITS: Record<string, string> = {
+  h: "HOUR",
+  d: "DAY",
+  w: "WEEK",
+  m: "MONTH",
+  a: "YEAR",
+  y: "YEAR",
+};
+/** Money that isn't the salary: "£5,000 joining bonus", "£50k OTE", "£2m turnover". */
+const NOT_PAY =
+  /^\s*(?:m|mn|million|bn|billion|(?:[a-z-]+\s+){0,2}(?:bonus|allowance|ote|budget|turnover|revenue|funding|fund|voucher|discount))\b/i;
+
+function readTextAmount(whole: string, pence: string | undefined, thousands: string | undefined) {
+  return Number(`${whole.replace(/,/g, "")}.${pence ?? 0}`) * (thousands ? 1_000 : 1);
+}
+
+/** Pay as people write it in a listing: "£36,000 to £42,000", "£45-50k", "£14.50 an hour". */
+export function findAnnualPay(text: string): number | undefined {
+  const source = text.slice(0, MAX_TEXT_LENGTH);
+  for (const match of source.matchAll(PAY)) {
+    const [whole, low, lowPence, lowK, high, highPence, highK] = match;
+    const rest = source.slice(match.index + whole.length);
+    if (NOT_PAY.test(rest)) {
+      continue;
+    }
+    // In "£45-50k" the k counts for both.
+    const lowAmount = readTextAmount(low, lowPence, lowK ?? (Number(low) < 1_000 ? highK : undefined));
+    const highAmount = high ? readTextAmount(high, highPence, highK) : lowAmount;
+    // In "£42,000 - 2 days a week" the 2 isn't money.
+    const amount = highAmount >= lowAmount ? (lowAmount + highAmount) / 2 : lowAmount;
+    const period = rest.match(PAY_PERIOD)?.[1].charAt(0).toLowerCase();
+    const annual = amount * PAY_PERIODS_PER_YEAR[period ? PAY_PERIOD_UNITS[period] : "YEAR"];
+    if (annual >= MIN_ANNUAL_PAY && annual <= MAX_ANNUAL_PAY) {
+      return annual;
+    }
+  }
+  return undefined;
+}

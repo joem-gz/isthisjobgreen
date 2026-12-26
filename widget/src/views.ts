@@ -1,4 +1,3 @@
-import { createAttributionLink } from "../../src/ui/attribution";
 import {
   Commute,
   estimateCommute,
@@ -25,9 +24,6 @@ import {
   formatKg,
   formatMinutes,
   formatPlace,
-  METHOD_NOTICE,
-  METHOD_SECTIONS,
-  METHOD_SOURCES,
   MODE_LABELS,
   roundKg,
   suggestImprovement,
@@ -35,33 +31,42 @@ import {
   summariseEmployer,
   summarisePayGap,
 } from "./copy";
+import { createShortlistToggle } from "./compare_view";
 import { openDialog } from "./dialog";
-import { countTo, el, externalLink, icon, IconName, pop } from "./dom";
+import { countTo, el, externalLink, icon, IconName } from "./dom";
 import type { WorkplaceDays } from "./job_text";
 import { resolveAnnualKg, WidgetEmployerSignals, WidgetPayload, WidgetStatus } from "./payload";
+import {
+  createFooter,
+  createGrade,
+  createId,
+  createSetupForm,
+  setGrade,
+  WidgetPage,
+} from "./pieces";
 import { getPreferences, Preferences } from "./preferences";
-import { lookUpHome } from "./request";
+import { getShortlist, SavedJob, toSavedJob } from "./shortlist";
 
-export type WidgetTheme = "light" | "dark" | "auto";
+export type WidgetTheme = WidgetPage["theme"];
 
 /** What the page itself says about the job, on top of the API response. */
 export type JobContext = {
   title?: string;
   employer?: string;
+  /** The job's own page. */
+  url?: string;
   workplaceDays?: WorkplaceDays;
   annualPay?: number;
   viaAgency?: boolean;
 };
 
-export type WidgetView = {
+export type WidgetView = WidgetPage & {
   host: HTMLElement;
-  doc: Document;
   /** `pill` for listing cards, `panel` for job pages, `badge` for a bare server-rendered score. */
   kind: "pill" | "panel" | "badge";
   payload: WidgetPayload | null;
   context: JobContext;
-  apiBaseUrl?: string;
-  theme: WidgetTheme;
+  canShortlist: boolean;
   retry?: () => void;
 };
 
@@ -75,9 +80,10 @@ const REVEAL_STAGGER_MS = 35;
 const MAX_REVEAL_DELAY_MS = 420;
 
 const viewsByDoc = new WeakMap<Document, Map<HTMLElement, WidgetView>>();
-const refreshers = new WeakMap<WidgetView, (reveal: boolean) => void>();
+/** How to redraw a view on the page after the visitor changes something elsewhere. */
+type Refresher = { refresh: (reveal: boolean) => void; refreshShortlist: () => void };
+const refreshers = new WeakMap<WidgetView, Refresher>();
 const overrides = new WeakMap<WidgetView, JobOverrides>();
-let nextId = 0;
 
 function getOverrides(view: WidgetView): JobOverrides {
   const existing = overrides.get(view) ?? { ignoreAdDays: false };
@@ -158,6 +164,21 @@ function commuteFor(view: WidgetView): Commute | undefined {
   );
 }
 
+/** The job as we'd save it, or nothing if there isn't enough to compare. */
+function jobFor(view: WidgetView): SavedJob | undefined {
+  const { payload, context } = view;
+  const status = resolveStatus(payload);
+  if (!view.canShortlist || !((status === "ok" && payload?.place) || status === "wfh")) {
+    return undefined;
+  }
+  return toSavedJob({
+    ...context,
+    place: status === "ok" ? payload?.place : undefined,
+    workplaceDays: getOverrides(view).ignoreAdDays ? undefined : context.workplaceDays,
+    employerSignals: payload?.employerSignals,
+  });
+}
+
 /* ---------- Shared pieces ---------- */
 
 function createRoot(view: WidgetView, variant: string, status: DisplayStatus): HTMLDivElement {
@@ -175,72 +196,6 @@ function setStatus(root: HTMLElement, status: DisplayStatus): void {
   } else {
     root.removeAttribute("aria-busy");
   }
-}
-
-function createGrade(doc: Document, grade: Grade): HTMLSpanElement {
-  return el(
-    doc,
-    "span",
-    "grade",
-    { "data-grade": grade, role: "img", "aria-label": `Commute grade ${grade}, from A to G` },
-    grade,
-  );
-}
-
-function setGrade(element: HTMLElement, grade: Grade): void {
-  if (element.getAttribute("data-grade") === grade) {
-    return;
-  }
-  element.setAttribute("data-grade", grade);
-  element.setAttribute("aria-label", `Commute grade ${grade}, from A to G`);
-  element.textContent = grade;
-  pop(element);
-}
-
-function createMethodPage(doc: Document): HTMLElement {
-  const list = el(doc, "dl", "method");
-  for (const [term, description] of METHOD_SECTIONS) {
-    list.append(
-      el(doc, "dt", "method-term", {}, term),
-      el(doc, "dd", "method-text", {}, description),
-    );
-  }
-  const sources = el(doc, "ul", "sources");
-  for (const [label, url] of METHOD_SOURCES) {
-    sources.append(el(doc, "li", undefined, {}, externalLink(doc, "text-link", url, label)));
-  }
-  return el(
-    doc,
-    "div",
-    "method-page",
-    {},
-    el(doc, "p", "lead", {}, "These are honest estimates to help you compare jobs, not a quote or a route planner."),
-    list,
-    el(doc, "h3", "section-title", {}, "Where the numbers come from"),
-    sources,
-    el(doc, "p", "notice", {}, METHOD_NOTICE),
-  );
-}
-
-function createFooter(view: WidgetView): HTMLElement {
-  const { doc } = view;
-  const how = el(doc, "button", "how", { type: "button" }, "How we calculate");
-  how.addEventListener("click", () => {
-    openDialog(
-      doc,
-      { title: "How we calculate", content: createMethodPage(doc) },
-      how,
-      view.theme,
-    );
-  });
-  return el(
-    doc,
-    "div",
-    "footer",
-    {},
-    how,
-    createAttributionLink(doc, { className: "carbonrank-widget__attribution-link" }),
-  );
 }
 
 function createRetry(view: WidgetView): HTMLButtonElement | null {
@@ -308,11 +263,12 @@ function openJobDialog(view: WidgetView, trigger: HTMLElement): void {
   );
 }
 
-function createPill(view: WidgetView): { root: HTMLElement; refresh: (reveal: boolean) => void } {
+function createPill(view: WidgetView): { root: HTMLElement } & Refresher {
   const { doc } = view;
   const root = createRoot(view, "pill", resolveStatus(view.payload));
   const button = el(doc, "button", "pill", { type: "button", "aria-haspopup": "dialog" });
   const tags = el(doc, "div", "tags");
+  const shortlist = createShortlistToggle(view, "icon", () => jobFor(view));
   button.addEventListener("click", (event) => {
     // The card behind is often a link or has its own click handler.
     event.preventDefault();
@@ -425,9 +381,10 @@ function createPill(view: WidgetView): { root: HTMLElement; refresh: (reveal: bo
     }
   };
 
-  root.append(button, tags);
+  root.append(el(doc, "div", "pill-row", {}, button, shortlist.node), tags);
   refresh(false);
-  return { root, refresh };
+  shortlist.refresh();
+  return { root, refresh, refreshShortlist: shortlist.refresh };
 }
 
 /** Cards light up one after another once the visitor says where they live. */
@@ -467,81 +424,6 @@ function markBestCommute(doc: Document): void {
 /* ---------- Panel: the full picture for one job ---------- */
 
 type PanelPart = { node: HTMLElement; update?: () => void };
-
-function createSetupForm(
-  view: WidgetView,
-  options: { onDone: () => void; onCancel?: () => void },
-): HTMLFormElement {
-  const { doc } = view;
-  const store = getPreferences(doc);
-  const id = `carbonrank-home-${(nextId += 1)}`;
-  const current = store.get().home;
-  const input = el(doc, "input", "input", {
-    type: "text",
-    id,
-    name: "carbonrank-home",
-    placeholder: "e.g. M14 or Bristol",
-    autocomplete: "postal-code",
-    autocapitalize: "words",
-    spellcheck: "false",
-    maxlength: "60",
-    enterkeyhint: "go",
-    "aria-describedby": `${id}-hint`,
-  });
-  input.value = current?.name ?? "";
-  const submit = el(doc, "button", "button", { type: "submit" }, "Show my commute");
-  const error = el(doc, "p", "form-error", { role: "alert", id: `${id}-error`, hidden: true });
-  const form = el(
-    doc,
-    "form",
-    "setup",
-    { novalidate: true },
-    el(doc, "label", "label", { for: id }, "Where would you travel from?"),
-    el(doc, "div", "input-row", {}, input, submit),
-    error,
-    el(
-      doc,
-      "p",
-      "hint",
-      { id: `${id}-hint` },
-      "A postcode or a town. We only use the first half of a postcode, and your answer is saved on this device for every job here.",
-    ),
-  );
-
-  if (current) {
-    const cancel = el(doc, "button", "text-link", { type: "button" }, "Cancel");
-    cancel.addEventListener("click", () => options.onCancel?.());
-    const forget = el(doc, "button", "text-link", { type: "button" }, "Forget my details");
-    forget.addEventListener("click", () => store.clear());
-    form.append(el(doc, "div", "form-actions", {}, cancel, forget));
-  }
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (form.getAttribute("aria-busy") === "true") {
-      return;
-    }
-    form.setAttribute("aria-busy", "true");
-    submit.textContent = "Looking…";
-    void lookUpHome(input.value, view.apiBaseUrl, doc).then((result) => {
-      form.removeAttribute("aria-busy");
-      submit.textContent = "Show my commute";
-      error.hidden = result.ok;
-      if (result.ok) {
-        input.removeAttribute("aria-invalid");
-        store.update({ home: result.home });
-        options.onDone();
-        return;
-      }
-      input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", `${id}-error ${id}-hint`);
-      error.textContent = result.reason;
-      input.focus();
-    });
-  });
-  return form;
-}
 
 function createScale(doc: Document): { node: HTMLElement; update: (grade: Grade) => void } {
   const steps = GRADES.map((grade, index) => {
@@ -679,7 +561,7 @@ function createCommutePart(
 ): PanelPart {
   const { doc } = view;
   const store = getPreferences(doc);
-  const id = (nextId += 1);
+  const id = createId();
   const place = view.payload?.place;
 
   const heading = el(
@@ -711,6 +593,10 @@ function createCommutePart(
   );
   const days = createDayPicker(doc, `carbonrank-days-${id}`, (next) => {
     getOverrides(view).ignoreAdDays = true;
+    const job = jobFor(view);
+    if (job) {
+      getShortlist(doc).refresh(job);
+    }
     store.update({ days: next });
   });
   const daysHint = el(doc, "p", "hint");
@@ -986,10 +872,11 @@ function createMessagePart(view: WidgetView, status: DisplayStatus): PanelPart {
 function createPanel(
   view: WidgetView,
   inDialog: boolean,
-): { root: HTMLElement; destroy: () => void; refresh: () => void } {
+): { root: HTMLElement; destroy: () => void } & Refresher {
   const { doc } = view;
   const store = getPreferences(doc);
   const root = createRoot(view, inDialog ? "sheet" : "panel", resolveStatus(view.payload));
+  const shortlist = createShortlistToggle(view, "full", () => jobFor(view));
   let isEditing = false;
   let builtFor = "";
   let updates: Array<() => void> = [];
@@ -1049,6 +936,9 @@ function createPanel(
         parts.push(createEmployerPart(view, payload.employerSignals));
       }
       if (status === "ok" || status === "wfh") {
+        if (view.canShortlist) {
+          parts.splice(1, 0, { node: shortlist.node, update: shortlist.refresh });
+        }
         parts.push(createQuestionsPart(view, status === "wfh"));
       }
       parts.push({ node: createFooter(view) });
@@ -1078,9 +968,17 @@ function createPanel(
     }
   };
 
-  const unsubscribe = inDialog ? store.subscribe(refresh) : () => undefined;
+  // Panels on the page are redrawn through the registry below.
+  const unsubscribe = inDialog
+    ? [store.subscribe(refresh), getShortlist(doc).subscribe(shortlist.refresh)]
+    : [];
   refresh();
-  return { root, destroy: unsubscribe, refresh };
+  return {
+    root,
+    refresh,
+    refreshShortlist: shortlist.refresh,
+    destroy: () => unsubscribe.forEach((stop) => stop()),
+  };
 }
 
 /* ---------- Registry ---------- */
@@ -1092,17 +990,22 @@ function getViews(doc: Document): Map<HTMLElement, WidgetView> {
   }
   const views = new Map<HTMLElement, WidgetView>();
   viewsByDoc.set(doc, views);
-  getPreferences(doc).subscribe((next, previous) => {
-    const reveal = Boolean(next.home) && next.home !== previous.home;
+  const redraw = (draw: (refresher: Refresher) => void) => {
     for (const [host, view] of views) {
-      if (host.isConnected) {
-        refreshers.get(view)?.(reveal);
-      } else {
+      const refresher = refreshers.get(view);
+      if (!host.isConnected) {
         views.delete(host);
+      } else if (refresher) {
+        draw(refresher);
       }
     }
+  };
+  getPreferences(doc).subscribe((next, previous) => {
+    const reveal = Boolean(next.home) && next.home !== previous.home;
+    redraw(({ refresh }) => refresh(reveal));
     markBestCommute(doc);
   });
+  getShortlist(doc).subscribe(() => redraw(({ refreshShortlist }) => refreshShortlist()));
   return views;
 }
 
@@ -1113,11 +1016,16 @@ export function mountView(view: WidgetView): void {
   if (view.kind === "pill") {
     const pill = createPill(view);
     root = pill.root;
-    refreshers.set(view, pill.refresh);
+    refreshers.set(view, pill);
   } else if (view.kind === "panel" && !isBareScore(view.payload)) {
     const panel = createPanel(view, false);
     root = panel.root;
-    refreshers.set(view, panel.refresh);
+    refreshers.set(view, panel);
+    // The job page knows more than the card it may have been shortlisted from.
+    const job = jobFor(view);
+    if (job) {
+      getShortlist(view.doc).refresh(job);
+    }
   } else {
     root = renderBadge(view);
   }

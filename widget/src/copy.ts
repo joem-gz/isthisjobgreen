@@ -8,8 +8,10 @@ import {
   WEEKS_PER_YEAR,
   workingDaysTravelling,
 } from "./commute";
+import type { ComparedJob, ComparedValue } from "./comparison";
 import type { WorkplaceDays } from "./job_text";
 import type { WidgetEmployerSignals, WidgetPayGap, WidgetPlace } from "./payload";
+import type { SavedJob } from "./shortlist";
 
 export const MODE_LABELS: Record<TravelMode, string> = {
   walk: "Walk",
@@ -271,12 +273,33 @@ export function summariseEmployer(signals: WidgetEmployerSignals): EmployerSumma
   }
 }
 
+/** The same facts, short enough for a column in the comparison. */
+export function describeTargetBriefly(job: SavedJob): { value: string; note?: string } {
+  if (job.viaAgency) {
+    return { value: "Unknown", note: "Ad is from an agency" };
+  }
+  switch (job.employerSignals?.target) {
+    case "set": {
+      const { alignment } = job.employerSignals;
+      return { value: "Approved", note: alignment && `In line with ${alignment}` };
+    }
+    case "committed":
+      return { value: "Signed up", note: "Not approved yet" };
+    case "removed":
+      return { value: "Removed", note: "Worth asking why" };
+    case "not_listed":
+      return { value: "None found" };
+    default:
+      return { value: "Not checked" };
+  }
+}
+
 /** What women earn there for every £1 men earn, in pence. */
-function womensPence(gapPercent: number): number {
+export function womensPence(gapPercent: number): number {
   return Math.round(100 - gapPercent);
 }
 
-function formatPence(pence: number): string {
+export function formatPence(pence: number): string {
   return pence < 100 ? `${pence}p` : `£${(pence / 100).toFixed(2)}`;
 }
 
@@ -372,6 +395,78 @@ export function suggestQuestions(input: {
   return questions;
 }
 
+export const BEST_LABELS: Record<ComparedValue, string> = {
+  hours: "Least travel",
+  cost: "Cheapest",
+  kg: "Lightest",
+  moneyLeft: "Most left",
+};
+
+const WIN_PHRASES: Record<ComparedValue, string> = {
+  hours: "the least travel",
+  cost: "the cheapest trip",
+  kg: "the lightest footprint",
+  moneyLeft: "the most money left over",
+};
+
+export function countJobs(count: number): string {
+  return `${count} ${count === 1 ? "job" : "jobs"}`;
+}
+
+function joinWords(words: string[]): string {
+  return words.length < 2
+    ? words.join("")
+    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+/** The trade-off in a sentence or two, so nobody has to do sums across a table. */
+export function describeShortlist(
+  entries: ComparedJob[],
+  best: Partial<Record<ComparedValue, ComparedJob>>,
+): string {
+  if (entries.length === 0) {
+    return "Nothing here yet. Use the bookmark on a job to add it.";
+  }
+  if (entries.length === 1) {
+    return "Shortlist one or two more jobs to see them side by side.";
+  }
+  const nameOf = ({ job }: ComparedJob) =>
+    job.employer && entries.some((other) => other.job !== job && other.job.title === job.title)
+      ? `${job.title} at ${job.employer}`
+      : job.title;
+  const sentences: string[] = [];
+  const { hours: easiest, moneyLeft: richest } = best;
+
+  if (easiest && richest && easiest !== richest && easiest.moneyLeft !== undefined) {
+    const extraMoney = (richest.moneyLeft ?? 0) - easiest.moneyLeft;
+    const extraHours = (richest.hours ?? 0) - (easiest.hours ?? 0);
+    sentences.push(
+      `${nameOf(richest)} leaves you £${formatNumber(extraMoney)} a year better off than ${nameOf(easiest)}, but takes ${formatNumber(extraHours)} more hours of travel.`,
+      `That's about £${formatNumber(Math.max(1, extraMoney / extraHours))} for each extra hour.`,
+    );
+  } else {
+    for (const entry of entries) {
+      const wins = (Object.keys(WIN_PHRASES) as ComparedValue[]).filter(
+        (key) => best[key] === entry,
+      );
+      if (wins.length > 0) {
+        sentences.push(`${nameOf(entry)} has ${joinWords(wins.map((key) => WIN_PHRASES[key]))}.`);
+      }
+    }
+    if (sentences.length === 0 && entries.filter((entry) => entry.hours !== undefined).length > 1) {
+      sentences.push("There's nothing between them on travel. It comes down to the job itself.");
+    }
+  }
+
+  const tooFar = entries.filter((entry) => entry.isTooFar);
+  if (tooFar.length > 0) {
+    sentences.push(
+      `${joinWords(tooFar.map(nameOf))} ${tooFar.length === 1 ? "is" : "are"} more than two hours away each way, so ${tooFar.length === 1 ? "it's" : "they're"} more of a move than a commute.`,
+    );
+  }
+  return sentences.join(" ");
+}
+
 export function buildDirectionsUrl(
   home: WidgetPlace,
   job: WidgetPlace,
@@ -416,7 +511,7 @@ export const METHOD_SECTIONS: ReadonlyArray<[term: string, description: string]>
   ],
   [
     "Take-home pay",
-    "The middle of the advertised range, after 2026-27 income tax and National Insurance in England. Pensions, student loans and Scottish rates aren't included.",
+    "The middle of the pay range in the ad, after 2026-27 income tax and National Insurance in England. Pensions, student loans and Scottish rates aren't included.",
   ],
   [
     "Employer climate target",
@@ -428,7 +523,7 @@ export const METHOD_SECTIONS: ReadonlyArray<[term: string, description: string]>
   ],
   [
     "Your privacy",
-    "Your area and travel choices are saved in this browser, for this site only. We only ever send the first half of a postcode, and never alongside the job you're looking at.",
+    "Your area, travel choices and shortlist are saved in this browser, for this site only. We only ever send the first half of a postcode, and never alongside the job you're looking at.",
   ],
 ];
 

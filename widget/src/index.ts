@@ -6,14 +6,17 @@ import {
   JobPostingExtract,
 } from "../../src/extractors/jobposting_jsonld";
 import { classifyLocation } from "../../src/geo/location_classifier";
+import { mountTray } from "./compare_view";
 import {
   cleanHybridLocation,
+  findAnnualPay,
   findWorkplaceDays,
   htmlToText,
   readAnnualPay,
 } from "./job_text";
 import { parsePayload, WidgetPayload } from "./payload";
 import { fetchScore, WidgetScoreRequest } from "./request";
+import { cleanJobUrl } from "./shortlist";
 import { JobContext, mountView, RENDERED_ATTR, WidgetTheme, WidgetView } from "./views";
 
 export { normalizePayload } from "./payload";
@@ -29,6 +32,8 @@ export type WidgetInitOptions = {
   observeMutations?: boolean;
   /** `auto` follows the visitor's system setting. Default `light`. */
   theme?: WidgetTheme;
+  /** `false` hides the bookmarks and the comparison. Default `true`. */
+  shortlist?: boolean;
 };
 
 export type WidgetCardFields = {
@@ -178,6 +183,7 @@ function renderPayload(
     context,
     apiBaseUrl: options.apiBaseUrl,
     theme: options.theme ?? "light",
+    canShortlist: options.shortlist !== false,
     retry,
   });
   host.setAttribute(PAYLOAD_ATTR, payloadKey);
@@ -239,11 +245,12 @@ function ensureDetailHost(doc: Document): HTMLElement {
   return host;
 }
 
-function readJobPostingContext(jobPosting: JobPostingExtract): JobContext {
+function readJobPostingContext(jobPosting: JobPostingExtract, doc: Document): JobContext {
   const description = htmlToText(jobPosting.description ?? "");
   const context: JobContext = {
     title: jobPosting.title,
     employer: jobPosting.hiringOrganizationName,
+    url: cleanJobUrl(doc.location?.href),
   };
   const workplaceDays = findWorkplaceDays(`${jobPosting.title}. ${description}`);
   if (workplaceDays) {
@@ -265,7 +272,7 @@ function handleJobPosting(
   doc: Document,
 ): void {
   const host = ensureDetailHost(doc);
-  const context = readJobPostingContext(jobPosting);
+  const context = readJobPostingContext(jobPosting, doc);
   const locationName = formatJobLocation(jobPosting);
   // Some sites mark hybrid jobs as remote; an office and set days say otherwise.
   const isHybrid = Boolean(locationName && context.workplaceDays?.days);
@@ -374,7 +381,9 @@ function handleCard(
   }
 
   // Read the ad before adding our own text to the card.
-  const workplaceDays = findWorkplaceDays(readCardText(card, doc));
+  const cardText = readCardText(card, doc);
+  const workplaceDays = findWorkplaceDays(cardText);
+  const annualPay = findAnnualPay(cardText);
   const host = ensureCardHost(card, doc);
   card.setAttribute(CARD_PROCESSED_ATTR, "true");
 
@@ -398,9 +407,14 @@ function handleCard(
     parseNumber(card.getAttribute("data-carbonrank-lon")) ??
     parseNumber(card.getAttribute("data-carbonrank-longitude"));
 
-  const context: JobContext = { title, employer };
+  // A bare "#" goes nowhere useful.
+  const url = linkInfo.href.endsWith("#") ? undefined : cleanJobUrl(linkInfo.href);
+  const context: JobContext = { title, employer, url };
   if (workplaceDays) {
     context.workplaceDays = workplaceDays;
+  }
+  if (annualPay) {
+    context.annualPay = annualPay;
   }
 
   const check = checkLocation(locationName, lat, lon);
@@ -483,10 +497,19 @@ export function renderAll(options: WidgetInitOptions = {}): void {
   const nodes = Array.from(root.querySelectorAll<HTMLElement>(`[${DATA_ATTR}]`));
   for (const node of nodes) {
     const payload = parsePayload(node.getAttribute(DATA_ATTR));
+    const kind = resolveServerView(node, payload, options);
     const context: JobContext = {
       title: resolveCardAttribute(node, "data-carbonrank-title") || undefined,
+      employer: resolveCardAttribute(node, "data-carbonrank-employer") || payload?.employerSignals?.name,
+      url: cleanJobUrl(
+        node.getAttribute("data-carbonrank-link") ??
+          (kind === "panel" ? doc.location?.href : undefined),
+      ),
     };
-    renderPayload(node, resolveServerView(node, payload, options), payload, context, options, doc);
+    renderPayload(node, kind, payload, context, options, doc);
+  }
+  if (options.shortlist !== false) {
+    mountTray({ doc, apiBaseUrl: options.apiBaseUrl, theme: options.theme ?? "light" });
   }
 }
 

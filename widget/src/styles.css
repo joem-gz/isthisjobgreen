@@ -14,6 +14,7 @@
   box-sizing: border-box;
 }
 
+.carbonrank-widget[hidden],
 .carbonrank-widget [hidden],
 .carbonrank-widget__modal [hidden],
 .carbonrank-widget__modal[hidden] {
@@ -208,6 +209,8 @@
 }
 
 .carbonrank-widget__button,
+.carbonrank-widget__save,
+.carbonrank-widget__tray-button,
 .carbonrank-widget__pill,
 .carbonrank-widget__retry,
 .carbonrank-widget__how,
@@ -406,6 +409,321 @@
 .carbonrank-widget__tag--best {
   background: var(--carbonrank-accent);
   color: var(--carbonrank-on-accent);
+}
+
+/* ---------- Shortlist: the bookmark and the button that opens the comparison ---------- */
+
+.carbonrank-widget__pill-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.carbonrank-widget__pill-row > .carbonrank-widget__pill {
+  min-width: 0;
+}
+
+.carbonrank-widget__save {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--carbonrank-ink-subtle);
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.carbonrank-widget__save:hover {
+  background: var(--carbonrank-tint);
+  color: var(--carbonrank-accent);
+}
+
+.carbonrank-widget__save[data-saved] {
+  color: var(--carbonrank-accent);
+}
+
+.carbonrank-widget__save[data-saved] .carbonrank-widget__icon,
+.carbonrank-widget__tray-button .carbonrank-widget__icon {
+  fill: currentColor;
+}
+
+.carbonrank-widget__save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.carbonrank-widget__save--full {
+  padding: 0 16px 0 12px;
+  border-color: var(--carbonrank-control-border);
+  color: var(--carbonrank-ink);
+  font-weight: 600;
+}
+
+.carbonrank-widget__save--full:hover,
+.carbonrank-widget__save--full[data-saved] {
+  border-color: var(--carbonrank-accent);
+}
+
+.carbonrank-widget__save--full[data-saved] {
+  background: var(--carbonrank-tint);
+}
+
+/* Lift it clear of your own sticky bar with --carbonrank-tray-offset. */
+.carbonrank-widget--tray {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--carbonrank-tray-offset, 16px) + env(safe-area-inset-bottom, 0px));
+  left: 16px;
+  z-index: 900;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.carbonrank-widget__tray-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 12px 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--carbonrank-accent);
+  color: var(--carbonrank-on-accent);
+  box-shadow: 0 8px 24px rgba(5, 30, 24, 0.28);
+  font-size: 15px;
+  font-weight: 650;
+  pointer-events: auto;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--carbonrank-ease);
+}
+
+.carbonrank-widget__tray-button:hover {
+  background: var(--carbonrank-accent-strong);
+}
+
+.carbonrank-widget__tray-button:active {
+  transform: scale(0.98);
+}
+
+.carbonrank-widget__tray-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 3px 11px 3px 11px;
+  background: var(--carbonrank-on-accent);
+  color: var(--carbonrank-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media print {
+  .carbonrank-widget--tray {
+    display: none;
+  }
+}
+
+/* ---------- Side by side ---------- */
+
+.carbonrank-widget--compare {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  container-type: inline-size;
+}
+
+.carbonrank-widget--compare > .carbonrank-widget__text-link {
+  align-self: flex-start;
+}
+
+.carbonrank-widget .carbonrank-widget__notice-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--carbonrank-warn-bg);
+  color: var(--carbonrank-warn-ink);
+  font-weight: 600;
+}
+
+.carbonrank-widget__compare-travel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.carbonrank-widget__strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.carbonrank-widget__strip-mode {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--carbonrank-tint);
+  color: var(--carbonrank-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.carbonrank-widget__strip-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.carbonrank-widget__strip-mode:hover {
+  color: var(--carbonrank-accent);
+}
+
+.carbonrank-widget__strip-mode:has(:checked) {
+  background: var(--carbonrank-accent);
+  color: var(--carbonrank-on-accent);
+}
+
+.carbonrank-widget__strip-mode:has(:focus-visible) {
+  outline: 2px solid var(--carbonrank-accent);
+  outline-offset: 2px;
+}
+
+.carbonrank-widget__compare:focus {
+  outline: none;
+}
+
+.carbonrank-widget__compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: inherit;
+  font: inherit;
+}
+
+.carbonrank-widget__compare-job,
+.carbonrank-widget__compare-label,
+.carbonrank-widget__compare-cell {
+  padding: 0 12px 0 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.carbonrank-widget__compare-job:last-child,
+.carbonrank-widget__compare-cell:last-child {
+  padding-right: 0;
+}
+
+.carbonrank-widget__compare-job {
+  padding-bottom: 6px;
+  font-weight: 400;
+}
+
+.carbonrank-widget__compare-title {
+  display: block;
+  color: var(--carbonrank-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+a.carbonrank-widget__compare-title {
+  color: var(--carbonrank-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+a.carbonrank-widget__compare-title:hover {
+  text-decoration-color: currentColor;
+}
+
+.carbonrank-widget__compare-employer,
+.carbonrank-widget__compare-note {
+  display: block;
+  color: var(--carbonrank-ink-muted);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.carbonrank-widget__compare-job .carbonrank-widget__text-link {
+  font-size: 13px;
+}
+
+.carbonrank-widget__compare-label {
+  padding-top: 8px;
+  border-top: 1px solid var(--carbonrank-border);
+  color: var(--carbonrank-ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.carbonrank-widget__compare-cell {
+  padding-top: 2px;
+  padding-bottom: 10px;
+}
+
+.carbonrank-widget__compare-value {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.carbonrank-widget__compare-carbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.carbonrank-widget__compare-carbon .carbonrank-widget__grade {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px 9px 2px 9px;
+  font-size: 12px;
+}
+
+.carbonrank-widget__compare-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 3px;
+  padding: 1px 8px 1px 4px;
+  border-radius: 999px;
+  background: var(--carbonrank-accent);
+  color: var(--carbonrank-on-accent);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.carbonrank-widget__compare-best .carbonrank-widget__icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
 }
 
 /* ---------- Bare badge: server-rendered score ---------- */
@@ -1173,6 +1491,30 @@
     padding: 10px 12px;
   }
 
+  .carbonrank-widget__compare-job,
+  .carbonrank-widget__compare-cell {
+    padding-right: 8px;
+  }
+
+  .carbonrank-widget__compare-title,
+  .carbonrank-widget__compare-value {
+    font-size: 14px;
+  }
+
+  .carbonrank-widget__compare-employer,
+  .carbonrank-widget__compare-note {
+    font-size: 12px;
+  }
+
+  .carbonrank-widget__compare-best {
+    padding-right: 6px;
+    font-size: 11px;
+  }
+
+  .carbonrank-widget__strip-name {
+    font-size: 11px;
+  }
+
   .carbonrank-widget__stat-value {
     font-size: 17px;
   }
@@ -1194,6 +1536,13 @@
   }
 
   .carbonrank-widget__stat-label .carbonrank-widget__icon {
+    display: none;
+  }
+}
+
+/* The bookmark needs the room more than the arrow does. */
+@media (max-width: 375px) {
+  .carbonrank-widget__pill .carbonrank-widget__pill-chevron {
     display: none;
   }
 }
@@ -1225,6 +1574,10 @@
   .carbonrank-widget--pill.is-revealing .carbonrank-widget__pill {
     animation: carbonrank-widget-reveal 420ms var(--carbonrank-ease) var(--carbonrank-delay, 0ms)
       both;
+  }
+
+  .carbonrank-widget--tray:not([hidden]) .carbonrank-widget__tray-button {
+    animation: carbonrank-widget-rise 320ms var(--carbonrank-ease);
   }
 
   .carbonrank-widget__modal:not([hidden]) .carbonrank-widget__modal-backdrop {
@@ -1279,6 +1632,7 @@
   }
 
   .carbonrank-widget__mode:has(:checked),
+  .carbonrank-widget__strip-mode:has(:checked),
   .carbonrank-widget__day :checked + .carbonrank-widget__day-text {
     outline: 2px solid Highlight;
   }

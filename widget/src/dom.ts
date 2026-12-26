@@ -14,7 +14,8 @@ export type IconName =
   | "arrow"
   | "chevron"
   | "leaf"
-  | "check";
+  | "check"
+  | "bookmark";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const ICON_PATHS: Record<IconName, string> = {
@@ -37,6 +38,7 @@ const ICON_PATHS: Record<IconName, string> = {
   chevron: "M9.5 6.5 15 12l-5.5 5.5",
   leaf: "M5 19.5C4 11 9 4.5 20 4.5c0 10-5 14.5-11.5 14.5-1.2 0-2.3-.3-3.5.5zM5 19.5c2-5 5-8 9-9.5",
   check: "M5 12.5l4.5 4.5L19 7.5",
+  bookmark: "M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z",
 };
 
 export function el<K extends keyof HTMLElementTagNameMap>(

@@ -77,7 +77,7 @@ export function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function cleanString(value: unknown, maxLength: number): string | undefined {
+export function cleanString(value: unknown, maxLength: number): string | undefined {
   if (typeof value !== "string") {
     return undefined;
   }
@@ -145,7 +145,7 @@ function normalizePayGap(value: unknown): WidgetPayGap | undefined {
   };
 }
 
-function normalizeEmployerSignals(value: unknown): WidgetEmployerSignals | undefined {
+export function normalizeEmployerSignals(value: unknown): WidgetEmployerSignals | undefined {
   if (!isRecord(value)) {
     return undefined;
   }

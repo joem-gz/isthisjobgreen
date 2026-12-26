@@ -72,3 +72,39 @@ test("fits a small phone without scrolling sideways", async ({ page }) => {
   );
   expect(overflow).toBe(0);
 });
+
+test("shortlists jobs across pages and compares them side by side", async ({ page }) => {
+  await stubScores(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(example("index.html"));
+  await page.getByRole("button", { name: "Shortlist Climate Policy Analyst" }).click();
+  await expect(page.getByRole("button", { name: "Your shortlist, 1 job" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Energy Data Analyst" }).click();
+  await page.getByRole("button", { name: "Shortlist", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Shortlisted" })).toBeVisible();
+  await page.locator(".carbonrank-widget--tray button").click();
+
+  const dialog = page.getByRole("dialog", { name: "Your shortlist" });
+  await dialog.getByLabel("Where would you travel from?").fill("M20");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText("by car, 2 days a week")).toBeVisible();
+  await expect(dialog.getByText("by car, 3 days a week")).toBeVisible();
+  await expect(dialog.getByText(/^Energy Data Analyst has the least travel/)).toBeVisible();
+  await dialog.getByRole("radio", { name: "Train" }).check();
+  await expect(dialog.getByText("by train, 2 days a week")).toBeVisible();
+  const overflow = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow).toBe(0);
+  await page.keyboard.press("Escape");
+
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Shortlist Energy Data Analyst" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".carbonrank-widget__pill").nth(1)).toContainText("by train");
+  await page.getByRole("button", { name: "Compare 2 jobs" }).click();
+  await dialog.getByRole("button", { name: "Clear shortlist" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".carbonrank-widget--tray")).toBeHidden();
+});
