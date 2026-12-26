@@ -6,9 +6,8 @@ import {
 } from "../../src/extractors/jobposting_jsonld";
 import { classifyLocation } from "../../src/geo/location_classifier";
 import { createAttributionLink } from "../../src/ui/attribution";
-import { APP_NAME } from "../../src/ui/brand";
+import { APP_LOG_PREFIX, APP_NAME } from "../../src/ui/brand";
 import { TOOLTIP_COPY } from "../../src/ui/copy/tooltips";
-import { createTooltip } from "../../src/ui/tooltip";
 
 export type WidgetBreakdown = {
   distanceKm?: number;
@@ -18,8 +17,10 @@ export type WidgetBreakdown = {
   annualKgCO2e?: number;
 };
 
+export type WidgetStatus = "ok" | "wfh" | "no_data" | "error" | "loading";
+
 export type WidgetPayload = {
-  status?: "ok" | "wfh" | "no_data" | "error" | "loading";
+  status?: WidgetStatus;
   badgeText?: string;
   score?: number;
   breakdown?: WidgetBreakdown;
@@ -52,9 +53,23 @@ const DEFAULT_CARD_SELECTOR = "[data-carbonrank-card]";
 const CARD_PROCESSED_ATTR = "data-carbonrank-card-processed";
 const CARD_HOST_ATTR = "data-carbonrank-card-host";
 const DETAIL_HOST_ATTR = "data-carbonrank-detail";
+const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_BADGE_TEXT_LENGTH = 40;
+const MAX_REASON_LENGTH = 160;
+const WIDGET_STATUSES: readonly WidgetStatus[] = ["ok", "wfh", "no_data", "error", "loading"];
+const BREAKDOWN_KEYS: readonly (keyof WidgetBreakdown)[] = [
+  "distanceKm",
+  "officeDaysPerWeek",
+  "annualKm",
+  "emissionFactorKgPerKm",
+  "annualKgCO2e",
+];
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type ModalState = {
   modal: HTMLDivElement;
+  dialog: HTMLDivElement;
   closeButton: HTMLButtonElement;
   lastActive?: HTMLElement | null;
 };
@@ -106,12 +121,69 @@ export function resolveScoreEndpoint(configuredUrl: string, pageHref: string): s
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function cleanString(value: unknown, maxLength: number): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const collapsed = value.replace(/\s+/g, " ").trim();
+  if (!collapsed) {
+    return undefined;
+  }
+  return collapsed.length > maxLength ? `${collapsed.slice(0, maxLength - 1).trimEnd()}…` : collapsed;
+}
+
+/**
+ * Keeps only known fields with the expected types. SSR attributes and API
+ * responses are both untrusted input, so nothing is passed through as-is.
+ */
+export function normalizePayload(value: unknown): WidgetPayload | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const payload: WidgetPayload = {};
+  if (WIDGET_STATUSES.includes(value.status as WidgetStatus)) {
+    payload.status = value.status as WidgetStatus;
+  }
+  const badgeText = cleanString(value.badgeText, MAX_BADGE_TEXT_LENGTH);
+  if (badgeText) {
+    payload.badgeText = badgeText;
+  }
+  const reason = cleanString(value.reason, MAX_REASON_LENGTH);
+  if (reason) {
+    payload.reason = reason;
+  }
+  if (isFiniteNumber(value.score)) {
+    payload.score = value.score;
+  }
+  if (isRecord(value.breakdown)) {
+    const source = value.breakdown;
+    const breakdown: WidgetBreakdown = {};
+    for (const key of BREAKDOWN_KEYS) {
+      const entry = source[key];
+      if (isFiniteNumber(entry)) {
+        breakdown[key] = entry;
+      }
+    }
+    payload.breakdown = breakdown;
+  }
+  return payload;
+}
+
 function parsePayload(raw: string | null): WidgetPayload | null {
   if (!raw) {
     return null;
   }
   try {
-    return JSON.parse(raw) as WidgetPayload;
+    return normalizePayload(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -139,27 +211,18 @@ function parseNumber(value: string | null | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function createTooltipListItem(
+function createDefinition(
   doc: Document,
-  label: string,
-  tooltip: { description: string; ariaLabel: string },
-  tooltipId: string,
-): HTMLLIElement {
-  const item = doc.createElement("li");
-  item.className = "carbonrank-widget__modal-list-item";
-
-  const labelEl = doc.createElement("span");
-  labelEl.className = "carbonrank-widget__modal-label";
-  labelEl.textContent = label;
-  const tooltipEl = createTooltip(doc, {
-    id: tooltipId,
-    text: tooltip.description,
-    ariaLabel: tooltip.ariaLabel,
-  });
-  labelEl.append(tooltipEl);
-
-  item.append(labelEl);
-  return item;
+  term: string,
+  description: string,
+): [HTMLElement, HTMLElement] {
+  const termEl = doc.createElement("dt");
+  termEl.className = "carbonrank-widget__modal-term";
+  termEl.textContent = term;
+  const descriptionEl = doc.createElement("dd");
+  descriptionEl.className = "carbonrank-widget__modal-definition";
+  descriptionEl.textContent = description;
+  return [termEl, descriptionEl];
 }
 
 function hasServerPayload(root: ParentNode): boolean {
@@ -217,9 +280,29 @@ function createDebounced(callback: () => void, delayMs: number): () => void {
   };
 }
 
+function resolveAnnualKg(payload: WidgetPayload): number | undefined {
+  const annualKg = payload.score ?? payload.breakdown?.annualKgCO2e;
+  return isFiniteNumber(annualKg) && annualKg >= 0 ? annualKg : undefined;
+}
+
+function formatKg(value: number): string {
+  return Math.round(value).toLocaleString("en-GB");
+}
+
+/** Visual state used for styling; separate from the payload status. */
+function resolveDisplayStatus(payload: WidgetPayload | null): string {
+  if (!payload) {
+    return "invalid";
+  }
+  if (payload.status === "ok" && resolveAnnualKg(payload) === undefined && !payload.badgeText) {
+    return "invalid";
+  }
+  return payload.status ?? (resolveAnnualKg(payload) === undefined ? "invalid" : "ok");
+}
+
 function formatBadgeText(payload: WidgetPayload | null): string {
   if (!payload) {
-    return "Invalid data";
+    return "Unavailable";
   }
   if (payload.badgeText) {
     return payload.badgeText;
@@ -231,21 +314,21 @@ function formatBadgeText(payload: WidgetPayload | null): string {
     return "No data";
   }
   if (payload.status === "loading") {
-    return "Loading...";
+    return "Calculating…";
   }
   if (payload.status === "error") {
-    return "Error";
+    return "Unavailable";
   }
-  const annualKg = payload.score ?? payload.breakdown?.annualKgCO2e;
-  if (typeof annualKg === "number") {
-    return `${Math.round(annualKg)} kgCO2e/yr`;
+  const annualKg = resolveAnnualKg(payload);
+  if (annualKg !== undefined) {
+    return `${formatKg(annualKg)} kgCO2e/yr`;
   }
-  return "Unknown";
+  return "Unavailable";
 }
 
 function formatReason(payload: WidgetPayload | null): string | null {
   if (!payload) {
-    return "Invalid carbon data";
+    return "We couldn't read this estimate.";
   }
   if (payload.reason) {
     return payload.reason;
@@ -256,9 +339,13 @@ function formatReason(payload: WidgetPayload | null): string | null {
     case "no_data":
       return "Location missing or too broad.";
     case "error":
-      return "Unable to calculate.";
-    default:
+      return "We couldn't calculate an estimate.";
+    case "loading":
       return null;
+    default:
+      return resolveAnnualKg(payload) === undefined && !payload.badgeText
+        ? "We couldn't read this estimate."
+        : null;
   }
 }
 
@@ -272,9 +359,15 @@ function resolveDocument(options?: WidgetInitOptions): Document {
   return options?.root instanceof Document ? options.root : document;
 }
 
+function getFocusable(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => !element.hidden && element.getAttribute("aria-hidden") !== "true",
+  );
+}
+
 function ensureModal(doc: Document): ModalState {
   const existing = modalStates.get(doc);
-  if (existing) {
+  if (existing?.modal.isConnected) {
     return existing;
   }
 
@@ -293,6 +386,7 @@ function ensureModal(doc: Document): ModalState {
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-labelledby", MODAL_TITLE_ID);
+  dialog.tabIndex = -1;
 
   const header = doc.createElement("div");
   header.className = "carbonrank-widget__modal-header";
@@ -316,29 +410,18 @@ function ensureModal(doc: Document): ModalState {
   intro.textContent = `${APP_NAME} estimates commute emissions using the job location, typical distance, and a transport factor.`;
   const partner = doc.createElement("p");
   partner.textContent = "Partners may provide additional data for more precise estimates.";
-  const signals = doc.createElement("p");
+  const signals = doc.createElement("h3");
   signals.className = "carbonrank-widget__modal-section";
   signals.textContent = "Employer signals can include:";
-  const signalsList = doc.createElement("ul");
+  const signalsList = doc.createElement("dl");
   signalsList.className = "carbonrank-widget__modal-list";
   signalsList.append(
-    createTooltipListItem(
-      doc,
-      TOOLTIP_COPY.sic.label,
-      TOOLTIP_COPY.sic,
-      "carbonrank-widget-tooltip-sic",
-    ),
-    createTooltipListItem(
-      doc,
-      TOOLTIP_COPY.sbti.label,
-      TOOLTIP_COPY.sbti,
-      "carbonrank-widget-tooltip-sbti",
-    ),
-    createTooltipListItem(
+    ...createDefinition(doc, TOOLTIP_COPY.sic.label, TOOLTIP_COPY.sic.description),
+    ...createDefinition(doc, TOOLTIP_COPY.sbti.label, TOOLTIP_COPY.sbti.description),
+    ...createDefinition(
       doc,
       TOOLTIP_COPY.sectorBaseline.label,
-      TOOLTIP_COPY.sectorBaseline,
-      "carbonrank-widget-tooltip-sector",
+      TOOLTIP_COPY.sectorBaseline.description,
     ),
   );
   body.append(intro, partner, signals, signalsList);
@@ -349,22 +432,67 @@ function ensureModal(doc: Document): ModalState {
   const target = doc.body ?? doc.documentElement;
   target.appendChild(modal);
 
-  const state: ModalState = { modal, closeButton };
+  const state: ModalState = { modal, dialog, closeButton };
+  const isFirstModal = !existing;
   modalStates.set(doc, state);
 
   const closeModal = () => {
+    if (modal.hidden) {
+      return;
+    }
     modal.hidden = true;
     modal.setAttribute("aria-hidden", "true");
-    state.lastActive?.focus();
+    const lastActive = state.lastActive;
+    state.lastActive = null;
+    if (lastActive?.isConnected) {
+      lastActive.focus();
+    }
   };
 
   closeButton.addEventListener("click", closeModal);
   backdrop.addEventListener("click", closeModal);
-  doc.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !modal.hidden) {
-      closeModal();
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") {
+      return;
+    }
+    const focusable = getFocusable(dialog);
+    if (focusable.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = doc.activeElement;
+    if (event.shiftKey && (active === first || active === dialog)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
     }
   });
+  if (isFirstModal) {
+    // One document-level listener; it always acts on the current modal.
+    doc.addEventListener("keydown", (event) => {
+      const current = modalStates.get(doc);
+      if (event.key === "Escape" && current && !current.modal.hidden) {
+        current.closeButton.click();
+      }
+    });
+    // Pull focus back if it lands behind the open dialog (e.g. via a click).
+    doc.addEventListener("focusin", (event) => {
+      const current = modalStates.get(doc);
+      if (
+        current &&
+        !current.modal.hidden &&
+        event.target instanceof Node &&
+        !current.modal.contains(event.target)
+      ) {
+        current.closeButton.focus();
+      }
+    });
+  }
 
   return state;
 }
@@ -374,6 +502,7 @@ function openModal(doc: Document, trigger?: HTMLElement | null): void {
   state.lastActive = trigger ?? (doc.activeElement as HTMLElement | null);
   state.modal.hidden = false;
   state.modal.setAttribute("aria-hidden", "false");
+  state.dialog.scrollTop = 0;
   state.closeButton.focus();
 }
 
@@ -386,9 +515,17 @@ function renderWidget(host: HTMLElement, payload: WidgetPayload | null, doc: Doc
     return;
   }
 
+  const displayStatus = resolveDisplayStatus(payload);
   const container = doc.createElement("div");
   container.className = "carbonrank-widget";
-  container.setAttribute("data-status", payload?.status ?? "unknown");
+  container.setAttribute("data-status", displayStatus);
+  if (displayStatus === "loading") {
+    container.setAttribute("aria-busy", "true");
+  }
+
+  const label = doc.createElement("span");
+  label.className = "carbonrank-widget__sr-only";
+  label.textContent = "Estimated commute emissions:";
 
   const badge = doc.createElement("div");
   badge.className = "carbonrank-widget__badge";
@@ -396,12 +533,6 @@ function renderWidget(host: HTMLElement, payload: WidgetPayload | null, doc: Doc
   badge.textContent = formatBadgeText(payload);
 
   const reason = formatReason(payload);
-  const reasonEl = doc.createElement("p");
-  reasonEl.className = "carbonrank-widget__reason";
-  reasonEl.textContent = reason ?? "";
-  if (!reason) {
-    reasonEl.hidden = true;
-  }
 
   const actions = doc.createElement("div");
   actions.className = "carbonrank-widget__actions";
@@ -423,7 +554,14 @@ function renderWidget(host: HTMLElement, payload: WidgetPayload | null, doc: Doc
   footer.className = "carbonrank-widget__footer";
   footer.append(actions, attribution);
 
-  container.append(badge, reasonEl, footer);
+  container.append(label, badge);
+  if (reason) {
+    const reasonEl = doc.createElement("p");
+    reasonEl.className = "carbonrank-widget__reason";
+    reasonEl.textContent = reason;
+    container.append(reasonEl);
+  }
+  container.append(footer);
   host.textContent = "";
   host.appendChild(container);
   host.setAttribute(RENDERED_ATTR, "true");
@@ -438,11 +576,16 @@ async function fetchScore(
   const configuredUrl = options.apiBaseUrl ?? DEFAULT_API_BASE;
   const apiUrl = resolveScoreEndpoint(configuredUrl, doc.location?.href ?? doc.URL);
   if (!apiUrl) {
-    return {
-      status: "error",
-      reason: "Score endpoint must be same-origin",
-    };
+    console.warn(
+      `${APP_LOG_PREFIX} apiBaseUrl must be same-origin; got "${configuredUrl}". See the widget partner guide.`,
+    );
+    return { status: "error" };
   }
+
+  const controller = typeof AbortController === "function" ? new AbortController() : undefined;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    : undefined;
 
   try {
     const response = await fetch(apiUrl, {
@@ -452,23 +595,28 @@ async function fetchScore(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(request),
+      signal: controller?.signal,
     });
 
     if (!response.ok) {
-      return {
-        status: "error",
-        reason: `Score request failed (${response.status})`,
-      };
+      return { status: "error", reason: "Estimate service unavailable. Try again later." };
     }
 
-    const payload = (await response.json()) as WidgetPayload;
-    if (!payload.status) {
-      return { status: "error", reason: "Invalid score response" };
+    const payload = normalizePayload(await response.json());
+    if (!payload?.status || payload.status === "loading") {
+      return { status: "error" };
     }
 
     return payload;
   } catch {
-    return { status: "error", reason: "Score request failed" };
+    if (controller?.signal.aborted) {
+      return { status: "error", reason: "Estimate took too long. Try again later." };
+    }
+    return { status: "error", reason: "Estimate service unavailable. Try again later." };
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -483,10 +631,8 @@ async function requestScore(
   doc: Document,
 ): Promise<void> {
   const requestKey = buildRequestKey(request);
-  if (
-    host.dataset.carbonrankRequestKey === requestKey &&
-    host.dataset.carbonrankRequestState === "done"
-  ) {
+  if (host.dataset.carbonrankRequestKey === requestKey) {
+    // Same request already finished or in flight for this host.
     return;
   }
 
@@ -495,6 +641,10 @@ async function requestScore(
   renderWidget(host, { status: "loading" }, doc);
 
   const payload = await fetchScore(request, options, doc);
+  if (host.dataset.carbonrankRequestKey !== requestKey) {
+    // A newer request for this host started while this one was in flight.
+    return;
+  }
   renderWidget(host, payload, doc);
   host.dataset.carbonrankRequestState = "done";
 }
